@@ -48,6 +48,31 @@
       "notes": "Premium A-roll choice checked 2026-12-07 from free public pages only (no paid call). The fal queue OpenAPI schema, the API page (https://fal.ai/models/kling/v4/image-to-video/api), the model page and llms.txt all document it as callable with pricing. Conflict: the fal learn article dated 2026-11-03 (https://fal.ai/learn/devs/kling-4-0-vs-kling-3-0) still says 'API access coming soon'. Because of that conflict every premium run first does a free schema GET (availability probe) and exits 4 if the endpoint is not listed. No audio flag and no aspect_ratio field: audio is always on and aspect follows the start image."
     },
     {
+      "id": "google/gemini-omni-flash/v1.2/image-to-video",
+      "aliases": ["omni-1.2", "gemini-omni-1.2"],
+      "provider": "fal",
+      "step": "aroll",
+      "mode": "i2v",
+      "tier": "override",
+      "status": "active",
+      "label": "Gemini Omni 1.2 Flash (i2v, native audio, 3-15s; opt-in)",
+      "availability_probe": true,
+      "unavailable_message": "Gemini Omni 1.2 Flash (google/gemini-omni-flash/v1.2/image-to-video) is not listed on fal right now; use --tier standard (Kling 3 Pro) or --tier premium (Kling 4.0)",
+      "fields": {
+        "prompt": "prompt",
+        "image": "image_url",
+        "duration": {"name": "duration", "type": "int", "min": 3, "max": 15},
+        "audio": null,
+        "audio_always": true,
+        "aspect": {"name": "aspect_ratio", "values": ["9:16", "16:9"], "default": "9:16"},
+        "resolution": {"name": "resolution", "values": ["360p", "720p", "1080p", "4k"], "default": "720p"}
+      },
+      "price": {"unit": "usd_per_second", "by_resolution": {"360p": 0.0273, "720p": 0.0819, "1080p": 0.1229, "4k": 0.2457}},
+      "verified_on": "2026-12-07",
+      "source": "https://fal.ai/models/google/gemini-omni-flash/v1.2/image-to-video/llms.txt",
+      "notes": "Opt-in A-roll override (--model omni-1.2), never a tier default. 'Omni 1.2' is Google's Gemini Omni 1.2 Flash (GA 2026-11-05 per https://aistudio.google.com/docs/changelog; model id gemini-omni-1.2-flash on the Gemini API), not a Kling Omni model. Checked 2026-12-07 from free public pages only (no paid call): fal llms.txt (prices), the queue OpenAPI schema (https://fal.ai/api/openapi/queue/openapi.json?endpoint_id=google/gemini-omni-flash/v1.2/image-to-video: prompt and image_url required, duration int 3-15 default 8, aspect_ratio 16:9|9:16 default 16:9, resolution 360p|720p|1080p|4k default 720p, optional end_image_url caps duration at 10s) and the API page. Native audio is always on and included in the per-second rate; there is no audio flag. Upstream aspect default is 16:9, so ScrollClaw always sends 9:16 unless --aspect-ratio 16:9. The estimate excludes input-token charges ($1.50 per 1M input tokens for prompt and image; well under one cent per clip). 1080p and 4k are upscaled by Google. Every run first does a free schema GET (availability probe) and exits 4 if the endpoint is not listed."
+    },
+    {
       "id": "fal-ai/kling-video/v3/pro/text-to-video",
       "provider": "fal",
       "step": "aroll",

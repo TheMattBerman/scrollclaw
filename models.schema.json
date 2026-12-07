@@ -16,6 +16,7 @@
         "additionalProperties": false,
         "properties": {
           "id": {"type": "string", "pattern": "^[A-Za-z0-9._/-]+$"},
+          "aliases": {"type": "array", "items": {"type": "string", "pattern": "^[A-Za-z0-9._-]+$"}},
           "provider": {"type": "string", "enum": ["fal", "replicate", "elevenlabs"]},
           "step": {"type": "string", "enum": ["aroll", "broll", "image", "sts", "tts", "voice_design"]},
           "mode": {"type": ["string", "null"], "enum": ["i2v", "t2v", "any", null]},

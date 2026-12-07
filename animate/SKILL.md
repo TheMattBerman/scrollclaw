@@ -7,7 +7,7 @@ description: "ScrollClaw animate stage: turn an approved first frame into A-roll
 
 Turns first frames into talking head clips with synced lip movement and audio. Image-to-video is the default — text-to-video is the fallback.
 
-**Models (from `$SKILL_DIR/models.json`):** `--tier standard` (default) is `fal-ai/kling-video/v3/pro/image-to-video` (3-15s, native audio). `--tier premium` is `kling/v4/image-to-video` (3-30s single takes, stereo dialogue audio, 720p/1080p/4k). There is no silent fallback: if a model fails, the script stops and tells you what to try next. Sora 2 was shut down on 2026-09-24 and is no longer used.
+**Models (from `$SKILL_DIR/models.json`):** `--tier standard` (default) is `fal-ai/kling-video/v3/pro/image-to-video` (3-15s, native audio). `--tier premium` is `kling/v4/image-to-video` (3-30s single takes, stereo dialogue audio, 720p/1080p/4k). Opt-in only: `--model omni-1.2` is Google's Gemini Omni 1.2 Flash on fal (`google/gemini-omni-flash/v1.2/image-to-video`; 3-15s, native audio, 360p/720p/1080p/4k, 9:16 or 16:9, $0.0819/s at 720p). Use it only when the user asks for Omni 1.2; it is not a Kling model. There is no silent fallback: if a model fails, the script stops and tells you what to try next. Sora 2 was shut down on 2026-09-24 and is no longer used.
 
 ## Prerequisites
 
@@ -53,6 +53,9 @@ Variants:
 # Premium: Kling 4.0 (longer single takes, 1080p default). Probed for availability first.
 bash "$SKILL_DIR/scripts/generate-clip.sh" --tier premium --image ... --seconds 12 --resolution 1080p ...
 
+# Opt-in: Gemini Omni 1.2 Flash (only when the user asks for it). 720p default, 9:16 sent explicitly. Probed for availability first.
+bash "$SKILL_DIR/scripts/generate-clip.sh" --model omni-1.2 --image ... --seconds 8 --resolution 720p ...
+
 # Inspect the exact request without spending
 bash "$SKILL_DIR/scripts/generate-clip.sh" --image ... --prompt-file ... --output ... --dry-run
 
@@ -63,11 +66,11 @@ bash "$SKILL_DIR/scripts/generate-clip.sh" --provider replicate --image ... --ma
 bash "$SKILL_DIR/scripts/generate-clip.sh" --prompt-file scene-prompt.txt --output ... --aspect-ratio 9:16
 ```
 
-Exit codes: `3` spend gate or campaign budget (nothing sent), `4` the premium model is not live on fal (offer `--tier standard`), `2` config (missing key, sunset model), `1` the job failed or timed out (a timed-out job is cancelled and logged as "may be billed"; no second job is started).
+Exit codes: `3` spend gate or campaign budget (nothing sent), `4` the premium model (or Omni 1.2) is not live on fal (offer `--tier standard`), `2` config (missing key, sunset model), `1` the job failed or timed out (a timed-out job is cancelled and logged as "may be billed"; no second job is started).
 
 ## API Reference
 
-Read `$SKILL_DIR/animate/references/video-api.md` for the field cheat-sheet: Kling 3 takes `start_image_url` and a **string** duration `"3"`-`"15"`; Kling 4.0 takes an **integer** duration 3-30 and no aspect ratio or audio flag (aspect follows the image, audio is always on). Out-of-range durations are snapped with a warning.
+Read `$SKILL_DIR/animate/references/video-api.md` for the field cheat-sheet: Kling 3 takes `start_image_url` and a **string** duration `"3"`-`"15"`; Kling 4.0 takes an **integer** duration 3-30 and no aspect ratio or audio flag (aspect follows the image, audio is always on); Omni 1.2 takes `image_url`, an **integer** duration 3-15, `aspect_ratio` and `resolution`, and has no audio flag. Out-of-range durations are snapped with a warning.
 
 ## Prompt Rejections
 

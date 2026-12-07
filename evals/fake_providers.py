@@ -9,6 +9,7 @@ The behavior is the part of the scenario before "~" (the rest just keeps tests a
     never_completes status stays IN_PROGRESS forever (timeout path)
     bad_download    completes, but the media URL returns an HTML error page
     v4_unavailable  the fal OpenAPI schema probe returns 404
+    omni_unavailable  the fal OpenAPI schema probe returns 404 for Gemini Omni 1.2 Flash
 
 Services: fal (queue), schema (fal OpenAPI), replicate (API), replicate-web (llms.txt
 pages), el (ElevenLabs API), el-docs (ElevenLabs model docs), files (media downloads).
@@ -63,6 +64,13 @@ V3_SCHEMA_PROPS = {
     "prompt": {"type": "string"}, "start_image_url": {"type": "string"},
     "duration": {"type": "string", "enum": [str(i) for i in range(3, 16)]},
     "generate_audio": {"type": "boolean"}, "aspect_ratio": {"type": "string"},
+}
+OMNI12_PROPS = {
+    "prompt": {"type": "string", "maxLength": 20000}, "image_url": {"type": "string"},
+    "end_image_url": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+    "duration": {"type": "integer", "minimum": 3, "maximum": 15, "default": 8},
+    "aspect_ratio": {"type": "string", "enum": ["16:9", "9:16"], "default": "16:9"},
+    "resolution": {"type": "string", "enum": ["360p", "720p", "1080p", "4k"], "default": "720p"},
 }
 SEEDANCE_PROPS = {
     "prompt": {"type": "string"}, "image_url": {"type": "string"},
@@ -231,10 +239,14 @@ class FakeProviders:
                 endpoint = (query or {}).get("endpoint_id", [""])[0]
                 if behavior == "v4_unavailable" and endpoint.startswith("kling/v4"):
                     return self._json(404, {"detail": "endpoint not found"})
+                if behavior == "omni_unavailable" and endpoint.startswith("google/gemini-omni-flash/"):
+                    return self._json(404, {"detail": "endpoint not found"})
                 if "sora-2" in endpoint:
                     return self._json(404, {"detail": "endpoint not found"})
                 if endpoint.startswith("kling/v4"):
                     props = V4_SCHEMA_PROPS
+                elif endpoint.startswith("google/gemini-omni-flash/"):
+                    props = OMNI12_PROPS
                 elif endpoint.startswith("bytedance/"):
                     props = SEEDANCE_PROPS
                 else:

@@ -4,6 +4,7 @@
 # Thin wrapper around scripts/scrollclaw_gen.py aroll. Models come from models.json:
 #   --tier standard (default)  fal-ai/kling-video/v3/pro/image-to-video
 #   --tier premium             kling/v4/image-to-video (checked for availability first, exits 4 if not live)
+#   --model omni-1.2           google/gemini-omni-flash/v1.2/image-to-video (opt-in; also probed first)
 #
 # SPEND GATE: without --max-usd this prints a cost estimate and exits 3. Nothing is sent.
 #
@@ -44,7 +45,7 @@ while [ $# -gt 0 ]; do
             echo "Lock identity with a chained first frame instead (generate-first-frame.py --reference)." >&2
             exit 2 ;;
         -h|--help)
-            sed -n '2,26p' "$0"; exit 0 ;;
+            sed -n '2,25p' "$0"; exit 0 ;;
         *)
             ARGS+=("$1"); shift ;;
     esac

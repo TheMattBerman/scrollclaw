@@ -25,7 +25,7 @@ brand-setup         One-time brand research + file generation (step 0)
 persona             Persona research, creator profiles, approved script
   (stealads-research, optional: winning rival video hooks as inspiration)
 first-frame         Canonical face image (Nano Banana 2.1; premium: Nano Banana Pro)
-animate             A-roll talking head clips (Kling 3 Pro; premium: Kling 4.0)
+animate             A-roll talking head clips (Kling 3 Pro; premium: Kling 4.0; opt-in: --model omni-1.2)
 b-roll              Environment + product shots (Kling 3 Standard, audio off)
 assemble            Stitch + unified voice + post-production + captions
 score               Virality gate (70+ to publish)

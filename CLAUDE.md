@@ -23,3 +23,4 @@ python3 scripts/scrollclaw_gen.py estimate --format markdown   # regenerate the 
 - Spend only with user approval: estimate first, ask, then `--max-usd`.
 - Keep bash compatible with macOS bash 3.2 (the suite checks common bash 4 constructs).
 - If you change prices in `models.json`, regenerate the README "What it costs" table; the suite checks it.
+- Opt-in models (Seedance 2.0, Omni 1.2 = Gemini Omni 1.2 Flash via `--model omni-1.2`) use tier `override` and are never tier defaults. Any fal model whose API status is uncertain gets `availability_probe` plus `unavailable_message`. `aliases` must be unique and must not match a model id.

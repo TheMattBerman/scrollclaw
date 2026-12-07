@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **Omni 1.2 (opt-in A-roll).** `--model omni-1.2` (or the full id `google/gemini-omni-flash/v1.2/image-to-video`) runs Google's Gemini Omni 1.2 Flash on fal: image-to-video, 3-15s, native audio, 360p-4k, 9:16 or 16:9. Priced per second by resolution in `models.json` ($0.0819/s at 720p, checked 2026-12-07), gated by `--max-usd`, and probed for availability (free schema GET, exit 4) before every run. Not a tier default.
+- `models.json` entries can carry `aliases` (short `--model` names); `validate-registry` rejects duplicate or colliding aliases.
+
 ## 2.0.0 — 2026-12-07
 
 ### Breaking

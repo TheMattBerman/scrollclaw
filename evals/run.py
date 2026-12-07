@@ -165,6 +165,148 @@ class RegistryTests(Base):
         self.assertIn("FAIL kling/v4/image-to-video: possibly sunset", proc.stdout)
 
 
+OMNI = "google/gemini-omni-flash/v1.2/image-to-video"
+
+
+class Omni12Tests(Base):
+    """Gemini Omni 1.2 Flash: opt-in A-roll override (--model omni-1.2), never a tier default."""
+
+    def dry(self, args):
+        proc, sc = self.gen(args + ["--dry-run"])
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(SERVER.requests(sc), [], "dry-run must make no requests")
+        lines = proc.stdout.strip().splitlines()
+        return json.loads(lines[0]), json.loads("\n".join(lines[1:]))
+
+    def test_registry_entry_has_price_source_and_probe(self):
+        reg = json.loads((ROOT / "models.json").read_text())
+        entries = [e for e in reg["models"] if e["id"] == OMNI]
+        self.assertEqual(len(entries), 1)
+        e = entries[0]
+        self.assertEqual((e["provider"], e["step"], e["mode"], e["tier"], e["status"]),
+                         ("fal", "aroll", "i2v", "override", "active"))
+        self.assertIn("omni-1.2", e["aliases"])
+        self.assertTrue(e["availability_probe"])
+        self.assertIn("--tier standard", e["unavailable_message"])
+        self.assertEqual(e["price"]["by_resolution"], {"360p": 0.0273, "720p": 0.0819, "1080p": 0.1229, "4k": 0.2457})
+        self.assertTrue(e["source"].startswith("https://fal.ai/models/google/gemini-omni-flash/v1.2/"))
+        self.assertEqual(e["verified_on"], "2026-12-07")
+
+    def test_defaults_unchanged(self):
+        est, _ = self.dry(self.aroll_args())
+        self.assertEqual(est["model"], "fal-ai/kling-video/v3/pro/image-to-video")
+        est, _ = self.dry(self.aroll_args("--tier", "premium"))
+        self.assertEqual(est["model"], "kling/v4/image-to-video")
+
+    def test_alias_and_full_id_build_the_same_payload(self):
+        est_a, pay_a = self.dry(self.aroll_args("--model", "omni-1.2"))
+        est_b, pay_b = self.dry(self.aroll_args("--model", OMNI))
+        self.assertEqual(est_a, est_b)
+        self.assertEqual(pay_a["payload"], pay_b["payload"])
+        self.assertEqual(est_a["model"], OMNI)
+        self.assertEqual(est_a["tier"], "override")
+        self.assertTrue(pay_a["endpoint"].endswith("/" + OMNI))
+        body = pay_a["payload"]
+        self.assertIn("image_url", body)
+        self.assertNotIn("start_image_url", body)
+        self.assertEqual(body["duration"], 8)
+        self.assertEqual(body["aspect_ratio"], "9:16", "upstream default is 16:9; vertical must be sent explicitly")
+        self.assertEqual(body["resolution"], "720p")
+        self.assertNotIn("generate_audio", body)
+        self.assertIs(est_a["audio"], True)
+
+    def test_estimate_by_resolution(self):
+        est, _ = self.dry(self.aroll_args("--model", "omni-1.2"))
+        self.assertAlmostEqual(est["usd_estimate"], 8 * 0.0819)
+        est, body = self.dry(self.aroll_args("--model", "omni-1.2", "--resolution", "1080p"))
+        self.assertAlmostEqual(est["usd_estimate"], 8 * 0.1229)
+        self.assertEqual(body["payload"]["resolution"], "1080p")
+        proc = run([sys.executable, GEN, "estimate", "--step", "aroll", "--model", "omni-1.2", "--seconds", "15",
+                    "--resolution", "4k", "--field", "usd_estimate"], test_env(new_scenario("completed"), self.tmp), self.tmp)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertAlmostEqual(float(proc.stdout), 15 * 0.2457)
+
+    def test_duration_snaps_and_bad_options_refused(self):
+        _, body = self.dry(["aroll", "--model", "omni-1.2", "--image", FRAME, "--prompt-file", MOTION,
+                            "--seconds", "40", "--output", "x.mp4"])
+        self.assertEqual(body["payload"]["duration"], 15)
+        _, body = self.dry(self.aroll_args("--model", "omni-1.2", "--aspect-ratio", "landscape"))
+        self.assertEqual(body["payload"]["aspect_ratio"], "16:9")
+        for flag, value in (("--aspect-ratio", "1:1"), ("--resolution", "8k")):
+            proc, sc = self.gen(self.aroll_args("--model", "omni-1.2", flag, value, "--max-usd", "5"))
+            self.assertEqual(proc.returncode, 2, proc.stderr)
+            self.assertEqual(SERVER.requests(sc), [])
+        proc, sc = self.gen(["aroll", "--model", "omni-1.2", "--prompt-file", MOTION, "--output", "x.mp4", "--max-usd", "5"])
+        self.assertEqual(proc.returncode, 2)
+        self.assertIn("pass --image", proc.stderr)
+        self.assertEqual(SERVER.requests(sc), [])
+
+    def test_spend_gate_without_cap_and_above_cap(self):
+        proc, sc = self.gen(self.aroll_args("--model", "omni-1.2"))
+        self.assertEqual(proc.returncode, 3, proc.stderr)
+        self.assertEqual(SERVER.requests(sc), [], "no probe and no submit before approval")
+        proc, sc = self.gen(self.aroll_args("--model", "omni-1.2", "--resolution", "1080p", "--max-usd", "0.90"))
+        self.assertEqual(proc.returncode, 3, proc.stderr)
+        self.assertEqual(SERVER.requests(sc), [])
+        self.assertEqual(ledger(self.tmp), [])
+
+    def test_live_run_probes_then_submits_once(self):
+        proc, sc = self.gen(self.aroll_args("--model", "omni-1.2", "--max-usd", "0.70"))
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        probes = SERVER.requests(sc, service="schema")
+        self.assertEqual(len(probes), 1, "Omni 1.2 must probe availability first")
+        self.assertEqual(probes[0]["query"]["endpoint_id"], [OMNI])
+        subs = SERVER.submits(sc)
+        self.assertEqual(len(subs), 1)
+        self.assertTrue(subs[0]["rest"].endswith(OMNI))
+        body = self.body(subs[0])
+        self.assertTrue(body["image_url"].startswith("data:image/png;base64,"))
+        self.assertEqual((body["duration"], body["aspect_ratio"], body["resolution"]), (8, "9:16", "720p"))
+        self.assertNotIn("generate_audio", body)
+        self.assertEqual(subs[0]["headers"].get("authorization"), "Key test-fal")
+        rows = ledger(self.tmp)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual((rows[0]["model"], rows[0]["outcome"]), (OMNI, "completed"))
+        self.assertAlmostEqual(rows[0]["usd_estimate"], 8 * 0.0819)
+        self.assertTrue((self.tmp / "out" / "clip.mp4").exists())
+
+    def test_probe_unavailable_exits_4_without_submit(self):
+        proc, sc = self.gen(self.aroll_args("--model", "omni-1.2", "--max-usd", "1"), behavior="omni_unavailable")
+        self.assertEqual(proc.returncode, 4, proc.stderr)
+        self.assertIn("Gemini Omni 1.2 Flash", proc.stderr)
+        self.assertIn("--tier standard", proc.stderr)
+        self.assertEqual(SERVER.submits(sc), [])
+        self.assertEqual(len(SERVER.requests(sc, service="schema")), 1)
+
+    def test_wrapper_passes_model_alias(self):
+        proc = run(["bash", ROOT / "scripts" / "generate-clip.sh", "--model", "omni-1.2", "--image", FRAME,
+                    "--prompt-file", MOTION, "--output", "c.mp4", "--dry-run"],
+                   test_env(new_scenario("completed"), self.tmp), self.tmp)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn(OMNI, proc.stdout)
+
+    def test_check_models_online_reports_omni(self):
+        sc = new_scenario("completed")
+        proc = run(["bash", ROOT / "scripts" / "check-models.sh", "--online"], test_env(sc, self.tmp), self.tmp)
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertRegex(proc.stdout, re.escape(OMNI) + r": reachable, fields match \(API-live\)")
+        sc = new_scenario("omni_unavailable")
+        proc = run(["bash", ROOT / "scripts" / "check-models.sh", "--online"], test_env(sc, self.tmp), self.tmp)
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertIn(f"FAIL {OMNI}: possibly sunset", proc.stdout)
+        self.assertEqual(SERVER.submits(sc), [])
+
+    def test_alias_collisions_rejected(self):
+        reg = json.loads((ROOT / "models.json").read_text())
+        reg["models"][0]["aliases"] = ["omni-1.2"]
+        bad = self.tmp / "models.json"
+        bad.write_text(json.dumps(reg))
+        proc = run([sys.executable, GEN, "validate-registry", "--registry", bad],
+                   test_env(new_scenario("completed"), self.tmp), self.tmp)
+        self.assertEqual(proc.returncode, 1)
+        self.assertIn("alias 'omni-1.2' is already used", proc.stderr)
+
+
 class TierTests(Base):
     def dry(self, args):
         proc, sc = self.gen(args + ["--dry-run"])
@@ -878,7 +1020,7 @@ def main() -> int:
 
     loader = unittest.TestLoader()
     suite = unittest.TestSuite()
-    for case in (RegistryTests, TierTests, PayloadTests, SpendGateTests, FallbackTests, DownloadAndLogTests,
+    for case in (RegistryTests, Omni12Tests, TierTests, PayloadTests, SpendGateTests, FallbackTests, DownloadAndLogTests,
                  ScriptTests, FfmpegTests, HygieneTests, DocContractTests, InstallTests):
         for test in loader.loadTestsFromTestCase(case):
             if not args.pattern or args.pattern in test.id():

@@ -18,7 +18,7 @@ is <= N. --dry-run prints the request payload (images redacted) and exits 0.
 
 Exit codes: 0 ok, 1 generation/download failed, 2 usage or config error
 (including sunset models and missing keys), 3 spend gate or budget,
-4 model not available (premium availability probe), 130 interrupted.
+4 model not available (availability probe: Kling 4.0 premium, Omni 1.2 override), 130 interrupted.
 
 There is no silent fallback. --fallback-model ID is honored only when the
 first submit was rejected (no request id, so nothing was billed).
@@ -271,7 +271,7 @@ def default_entry(reg: dict, step: str, mode: str | None, tier: str) -> dict:
 
 
 def lookup(reg: dict, model_id: str, step: str | None = None, mode: str | None = None) -> dict | None:
-    matches = [e for e in reg["models"] if e["id"] == model_id]
+    matches = [e for e in reg["models"] if e["id"] == model_id or model_id in (e.get("aliases") or [])]
     if not matches:
         return None
     for pred in (lambda e: e["step"] == step and mode_matches(e.get("mode"), mode),
@@ -1276,12 +1276,19 @@ def registry_errors(reg: dict) -> list:
     if errors:
         return errors
     seen = {}
+    ids = {e["id"] for e in reg["models"]}
+    alias_owner: dict = {}
     for i, e in enumerate(reg["models"]):
         where = f"models[{i}] {e['id']}"
         key = (e["id"], e["step"], e.get("mode"))
         if key in seen:
             errors.append(f"{where}: duplicate (id, step, mode)")
         seen[key] = True
+        for alias in e.get("aliases") or []:
+            if alias in ids:
+                errors.append(f"{where}: alias '{alias}' collides with a model id")
+            elif alias_owner.setdefault(alias, e["id"]) != e["id"]:
+                errors.append(f"{where}: alias '{alias}' is already used by {alias_owner[alias]}")
         if e["status"] != "active" and e["tier"] in ("standard", "premium"):
             errors.append(f"{where}: a {e['status']} model cannot be a tier default")
         if e["status"] != "active" and not e.get("message"):
@@ -1463,7 +1470,8 @@ def cmd_check_models(args) -> int:
 def add_paid_args(p: argparse.ArgumentParser, step: str) -> None:
     p.add_argument("--tier", choices=["standard", "premium"], default="standard",
                    help="Model tier from models.json (default: standard)")
-    p.add_argument("--model", help="Override the model id (must be listed in models.json)")
+    p.add_argument("--model", help="Override the model id or alias (must be listed in models.json), "
+                                   "e.g. omni-1.2 for Gemini Omni 1.2 Flash A-roll")
     p.add_argument("--allow-unlisted-model", action="store_true", help="Allow a --model that is not in models.json")
     p.add_argument("--output", required=True, help="Where to save the result")
     p.add_argument("--max-usd", type=float, default=None,
@@ -1495,7 +1503,8 @@ def build_parser() -> argparse.ArgumentParser:
         p.add_argument("--image", help="First frame: local file (sent as data URI / upload) or https URL")
         p.add_argument("--seconds", type=float, default=secs)
         p.add_argument("--aspect-ratio", help="9:16, 16:9, 1:1 (or portrait/landscape). Ignored when the model takes aspect from the image")
-        p.add_argument("--resolution", help="Model resolution option (e.g. 720p, 1080p, 4k for Kling 4.0)")
+        p.add_argument("--resolution", help="Model resolution option (e.g. 720p, 1080p, 4k for Kling 4.0; "
+                                            "360p-4k for omni-1.2)")
         if step == "broll":
             p.add_argument("--with-audio", action="store_true", help="Bill and generate audio (off by default: B-roll is visual-only)")
             p.add_argument("--no-audio", action="store_true", help=argparse.SUPPRESS)

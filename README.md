@@ -127,7 +127,9 @@ All model ids, field names, prices and verification dates live in [`models.json`
 | Voice unify | ElevenLabs `eleven_multilingual_sts_v2` | — |
 | Voiceover | ElevenLabs `eleven_flash_v2_5` | ElevenLabs `eleven_v4` |
 
-Overrides (`--model`): Seedance 2.0 (lip-sync A-roll), Kling 3 Omni on Replicate (`--provider replicate`). Kling 4.0 is checked for API availability before each premium run; if fal has not opened it, the script stops with a clear message and costs nothing.
+Overrides (`--model`): Seedance 2.0 (lip-sync A-roll), Gemini Omni 1.2 Flash (`--model omni-1.2`, see below), Kling 3 Omni on Replicate (`--provider replicate`). Kling 4.0 and Omni 1.2 are checked for API availability before each run; if fal has not listed the endpoint, the script stops with a clear message (exit 4) and costs nothing.
+
+**Omni 1.2 (opt-in A-roll).** `--model omni-1.2` selects Google's Gemini Omni 1.2 Flash on fal (`google/gemini-omni-flash/v1.2/image-to-video`). It is not a Kling model and never a default. Image-to-video only, 3-15s, native audio always on, `--resolution` 360p/720p (default)/1080p/4k, `--aspect-ratio` 9:16 (default, sent explicitly because fal defaults to 16:9) or 16:9. Price per second of output: $0.0273 at 360p, $0.0819 at 720p, $0.1229 at 1080p, $0.2457 at 4k (8s at 720p: about $0.66), plus input-token charges of $1.50 per 1M tokens that the estimate leaves out (well under a cent per clip). Source: [fal llms.txt](https://fal.ai/models/google/gemini-omni-flash/v1.2/image-to-video/llms.txt), checked 2026-12-07.
 
 `bash scripts/check-models.sh --online` checks every listed endpoint for free and flags anything that has been sunset.
 
