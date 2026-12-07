@@ -4,7 +4,7 @@ One voice, one pass, continuous throughout. B-roll swaps visuals only — audio 
 
 ## The problem
 
-Each Sora clip generates its own voice. Different timbre, pacing, and tone across clips. Stitching them sounds like three different people. This is the #1 production issue with multi-clip UGC.
+Each generated clip produces its own voice. Different timbre, pacing, and tone across clips. Stitching them sounds like three different people. This is the #1 production issue with multi-clip UGC.
 
 ## The solution: S2S (Speech-to-Speech)
 
@@ -107,7 +107,7 @@ Don't insert B-roll at random — the visual-verbal alignment is what makes it f
 
 ## Resolution normalization
 
-**All clips must be the same resolution before concatenation.** Sora outputs 720x1280, Kling outputs 1076x1924 or 1080x1920. Mixed resolutions cause display issues.
+**All clips must be the same resolution before concatenation.** Different models and tiers output different sizes (720p, 1080p, 4k). Mixed resolutions cause display issues; `stitch-video.sh` normalizes to 1080x1920.
 
 ```bash
 # Force all clips to 720x1280
@@ -122,25 +122,25 @@ Use the `stitch-video.sh` script which handles this automatically.
 
 ## Audio rules per format (TESTED — follow exactly)
 
-**CRITICAL: Sora's native voice is ALWAYS better than ElevenLabs TTS for talking head content.** TTS sounds overproduced and fake. Sora generates voice + lip sync together — that sync is the whole point. Only use ElevenLabs S2S (speech-to-speech) when you must unify voices across multiple Sora clips.
+**CRITICAL: the video model's native voice is ALWAYS better than ElevenLabs TTS for talking head content.** TTS sounds overproduced and fake. Kling generates voice + lip sync together — that sync is the whole point. Only use ElevenLabs S2S (speech-to-speech) when you must unify voices across multiple clips. Kling 4.0 (`--tier premium`) takes up to 30s, so a single take often avoids S2S entirely.
 
 **NEVER use ElevenLabs TTS (text-to-speech) for talking head or dialogue content.** TTS produces a voice that sounds like a voice assistant, not a person. S2S transforms an existing voice while keeping timing — that's different and acceptable.
 
 | Format | Audio approach |
 |--------|---------------|
-| Talking Head (single clip) | **Sora built-in only.** Native voice + lip sync. Do not replace. |
-| Talking Head (multi-clip) | Sora built-in per clip → stitch → S2S to unify voices. Never TTS. |
-| Hook Face + Demo | Sora generates voice in the face clip. B-roll gets ambient only. Sora voice continues over B-roll cutaways. |
-| Podcast (single clip) | **Sora built-in.** Describe audio as "clean, natural, close and present." |
-| Podcast (multi-clip) | Sora built-in per clip → stitch A-roll → S2S to unify → insert B-roll visual-only |
+| Talking Head (single clip) | **native audio only.** Native voice + lip sync. Do not replace. |
+| Talking Head (multi-clip) | native audio per clip → stitch → S2S to unify voices. Never TTS. |
+| Hook Face + Demo | Kling generates voice in the face clip. B-roll gets ambient only. A-roll voice continues over B-roll cutaways. |
+| Podcast (single clip) | **native audio.** Describe audio as "clean, natural, close and present." |
+| Podcast (multi-clip) | native audio per clip → stitch A-roll → S2S to unify → insert B-roll visual-only |
 | POV Demo | Voiceover via ElevenLabs TTS acceptable here (no face, no lip sync needed). Or captions only. |
 | Wall of Text | No voice — text only |
 | Visual Transformation | ElevenLabs TTS for voiceover narration (no face, no lip sync) |
-| Hybrid Transformation | Talking head bookends: Sora built-in → S2S if multi-clip. Slideshow: TTS voiceover OK. |
+| Hybrid Transformation | Talking head bookends: native audio → S2S if multi-clip. Slideshow: TTS voiceover OK. |
 
 **When ElevenLabs S2S is needed (multi-clip stitching):**
 - Use voice CLONE from a reference audio that sounds real, not voice DESIGN (which sounds overproduced)
-- S2S transforms the voice character while preserving Sora's natural timing and pacing
+- S2S transforms the voice character while preserving the clip's natural timing and pacing
 - The lip sync still works because timing is preserved
 
 **When ElevenLabs TTS is acceptable:**

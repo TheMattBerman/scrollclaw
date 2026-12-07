@@ -30,24 +30,48 @@ import json
 import os
 import subprocess
 import sys
-from PIL import Image, ImageDraw, ImageFont
+
+try:
+    from PIL import Image, ImageDraw, ImageFont
+except ImportError:
+    sys.exit("Pillow is required: python3 -m pip install Pillow (or: sudo apt install python3-pil)")
 
 
-# Font paths
-DEFAULT_FONT = "/tmp/fonts/extras/ttf/Inter-SemiBold.ttf"
-BOLD_FONT = "/tmp/fonts/extras/ttf/Inter-Bold.ttf"
+# Font paths. Inter lives in the user cache (check-deps.sh --fetch-fonts puts it there),
+# not /tmp, which is wiped on reboot.
+FONT_CACHE_DIR = os.path.expanduser(os.environ.get("SCROLLCLAW_FONT_DIR", "~/.cache/scrollclaw/fonts"))
+DEFAULT_FONT = os.path.join(FONT_CACHE_DIR, "Inter-SemiBold.ttf")
+BOLD_FONT = os.path.join(FONT_CACHE_DIR, "Inter-Bold.ttf")
 FALLBACK_FONTS = [
     "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
     "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
+    "/usr/share/fonts/TTF/DejaVuSans-Bold.ttf",
+    "/usr/share/fonts/TTF/DejaVuSans.ttf",
+    "/usr/share/fonts/liberation/LiberationSans-Bold.ttf",
+    "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
+    "/System/Library/Fonts/Supplemental/Arial.ttf",
+    "/Library/Fonts/Arial.ttf",
+    "/System/Library/Fonts/Helvetica.ttc",
 ]
 
 # Scale base
 BASE_WIDTH = 720
 
 
+def load_font(font_path, size):
+    """TrueType font if we found one, else Pillow's built-in scalable default."""
+    if font_path:
+        return ImageFont.truetype(font_path, size)
+    print("Warning: no system font found; using Pillow's default font", file=sys.stderr)
+    try:
+        return ImageFont.load_default(size=size)
+    except TypeError:  # Pillow < 10.1
+        return ImageFont.load_default()
+
+
 def get_video_resolution(video_path):
     """Get video width and height using ffprobe."""
-    for ffprobe in ["/usr/bin/ffprobe", "ffprobe"]:
+    for ffprobe in [os.environ.get("FFPROBE") or "ffprobe"]:
         try:
             result = subprocess.run(
                 [ffprobe, "-v", "quiet", "-select_streams", "v:0",
@@ -86,12 +110,7 @@ def generate_pill_caption(width, height, lines, font_size=None, y_position=None,
     if y_position is None:
         y_position = int(height * 0.145)
 
-    font_path = find_font()
-    if font_path is None:
-        print("Error: no suitable font found", file=sys.stderr)
-        sys.exit(2)
-
-    font = ImageFont.truetype(font_path, font_size)
+    font = load_font(find_font(), font_size)
     ascent, descent = font.getmetrics()
 
     img = Image.new("RGBA", (width, height), (0, 0, 0, 0))
@@ -143,14 +162,7 @@ def generate_wall_caption(width, height, lines, font_size=None, y_position=None,
         y_position = int(height * 0.08)  # higher on frame for wall of text
 
     # Prefer bold for wall of text
-    font_path = find_font(BOLD_FONT)
-    if font_path is None:
-        font_path = find_font()
-    if font_path is None:
-        print("Error: no suitable font found", file=sys.stderr)
-        sys.exit(2)
-
-    font = ImageFont.truetype(font_path, font_size)
+    font = load_font(find_font(BOLD_FONT) or find_font(), font_size)
     ascent, descent = font.getmetrics()
     line_h = ascent + descent
 

@@ -1,176 +1,96 @@
 #!/usr/bin/env python3
-"""Generate a first frame image via Nano Banana 2 (Replicate) for Sora i2v input.
+"""Generate a first frame (Nano Banana on Replicate) for image-to-video A-roll.
 
-Reads creator profile to inject identity traits into the prompt.
-Saves output immediately — ephemeral URLs are not acceptable.
+Thin wrapper around scrollclaw_gen.py image. Models come from models.json:
+  --tier standard (default)  google/nano-banana-2.1
+  --tier premium             google/nano-banana-pro
+
+Reads the creator profile's "## Prompt Invariants" section into the prompt.
+Chain every later frame from frame 1 with --reference frames/frame1.png
+(repeatable, sent as image_input).
+
+SPEND GATE: without --max-usd this prints an estimate and exits 3. Replicate
+does not publish Nano Banana prices, so --max-usd is the hard cap per image.
+
+There is no automatic fallback. --fallback-model is only used when you also pass
+--allow-fallback, and only if the first submit is rejected (nothing billed).
 """
+from __future__ import annotations
+
 import argparse
-import json
-import os
 import sys
-import time
-import urllib.request
-import urllib.error
 from pathlib import Path
-from datetime import datetime
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import scrollclaw_gen as core  # noqa: E402
 
 
-def load_text(path):
-    return Path(path).read_text(encoding='utf-8')
-
-
-def http_json(method, url, token, payload=None):
-    headers = {
-        'Authorization': f'Token {token}',
-        'Content-Type': 'application/json',
-        'Accept': 'application/json',
-    }
-    data = json.dumps(payload).encode('utf-8') if payload else None
-    req = urllib.request.Request(url, data=data, headers=headers, method=method)
-    with urllib.request.urlopen(req, timeout=120) as resp:
-        return json.loads(resp.read().decode('utf-8'))
-
-
-def download_file(url, dest):
-    req = urllib.request.Request(url, headers={'User-Agent': 'sora-ugc/1.0'})
-    with urllib.request.urlopen(req, timeout=120) as resp:
-        data = resp.read()
-    Path(dest).parent.mkdir(parents=True, exist_ok=True)
-    with open(dest, 'wb') as f:
-        f.write(data)
-    return len(data)
-
-
-def append_log(log_path, row):
-    path = Path(log_path)
-    path.parent.mkdir(parents=True, exist_ok=True)
+def creator_prompt(prompt: str, creator: str | None) -> str:
+    if not creator:
+        return prompt
+    path = Path(creator)
     if not path.exists():
-        path.write_text('# Output Log\n\n| Timestamp | Label | Model | Prompt File | Provider URL | Saved File | Notes |\n|---|---|---|---|---|---|---|\n', encoding='utf-8')
-    with open(path, 'a', encoding='utf-8') as f:
-        f.write(f"| {row['timestamp']} | {row['label']} | {row['model']} | {row['prompt_file']} | {row['provider_url']} | {row['saved_file']} | {row['notes']} |\n")
+        print(f"warning: creator profile not found: {creator}", file=sys.stderr)
+        return prompt
+    text = path.read_text(encoding="utf-8")
+    if "## Prompt Invariants" not in text:
+        return prompt
+    invariants = text.split("## Prompt Invariants", 1)[1].split("\n## ", 1)[0].strip()
+    return f"{invariants}\n\nScene: {prompt}"
 
 
-def create_prediction(token, model, prompt, aspect_ratio='9:16', output_format='png'):
-    owner, name = model.split('/', 1)
-    url = f'https://api.replicate.com/v1/models/{owner}/{name}/predictions'
-    payload = {
-        'input': {
-            'prompt': prompt,
-            'aspect_ratio': aspect_ratio,
-            'output_format': output_format,
-        }
-    }
-    return http_json('POST', url, token, payload)
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--prompt-file", required=True, help="Text file with the image prompt")
+    ap.add_argument("--output-file", required=True, help="Where to save the generated image")
+    ap.add_argument("--creator", help="Creator profile .md (adds its Prompt Invariants)")
+    ap.add_argument("--reference", action="append", default=[],
+                    help="Reference image (repeatable). Use frames/frame1.png to chain identity")
+    ap.add_argument("--tier", choices=["standard", "premium"], default="standard")
+    ap.add_argument("--model", help="Override model id (must be in models.json)")
+    ap.add_argument("--fallback-model", help="Only used with --allow-fallback, and only after a rejected submit")
+    ap.add_argument("--allow-fallback", action="store_true")
+    ap.add_argument("--no-fallback", action="store_true", help="Accepted for compatibility (no fallback is the default)")
+    ap.add_argument("--aspect-ratio", default="9:16")
+    ap.add_argument("--resolution", default=None, help="1K, 2K (default) or 4K")
+    ap.add_argument("--output-format", default="png")
+    ap.add_argument("--max-usd", type=float, default=None)
+    ap.add_argument("--budget-usd", type=float, default=None)
+    ap.add_argument("--campaign")
+    ap.add_argument("--log-file", default=None)
+    ap.add_argument("--label", default="frame1")
+    ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--poll-seconds", type=float, default=None)
+    ap.add_argument("--timeout-seconds", type=float, default=300)
+    args = ap.parse_args(argv)
+
+    try:
+        prompt = Path(args.prompt_file).read_text(encoding="utf-8").strip()
+    except OSError as exc:
+        print(f"error: cannot read --prompt-file: {exc}", file=sys.stderr)
+        return core.EXIT_USAGE
+    prompt = creator_prompt(prompt, args.creator)
+
+    out = ["image", "--prompt", prompt, "--output", args.output_file, "--tier", args.tier,
+           "--aspect-ratio", args.aspect_ratio, "--output-format", args.output_format,
+           "--label", args.label, "--timeout", str(args.timeout_seconds)]
+    for ref in args.reference:
+        out += ["--reference", ref]
+    for flag, value in (("--model", args.model), ("--resolution", args.resolution),
+                        ("--max-usd", args.max_usd), ("--budget-usd", args.budget_usd),
+                        ("--campaign", args.campaign), ("--log-file", args.log_file),
+                        ("--poll-interval", args.poll_seconds)):
+        if value is not None:
+            out += [flag, str(value)]
+    if args.fallback_model:
+        if args.allow_fallback:
+            out += ["--fallback-model", args.fallback_model]
+        else:
+            print("note: --fallback-model ignored without --allow-fallback", file=sys.stderr)
+    if args.dry_run:
+        out.append("--dry-run")
+    return core.main(out)
 
 
-def poll_prediction(token, get_url, poll_seconds=3, timeout_seconds=300):
-    started = time.time()
-    while True:
-        data = http_json('GET', get_url, token)
-        status = data.get('status')
-        if status == 'succeeded':
-            return data
-        if status in ('failed', 'canceled'):
-            raise RuntimeError(f"Prediction {status}: {data.get('error', 'unknown error')}")
-        if time.time() - started > timeout_seconds:
-            raise TimeoutError(f'Timed out after {timeout_seconds}s')
-        time.sleep(poll_seconds)
-
-
-def extract_output_urls(prediction):
-    output = prediction.get('output')
-    if isinstance(output, list):
-        return [x for x in output if isinstance(x, str)]
-    if isinstance(output, str):
-        return [output]
-    if isinstance(output, dict):
-        urls = []
-        for v in output.values():
-            if isinstance(v, str) and v.startswith('http'):
-                urls.append(v)
-            elif isinstance(v, list):
-                urls.extend([x for x in v if isinstance(x, str) and x.startswith('http')])
-        return urls
-    return []
-
-
-def main():
-    ap = argparse.ArgumentParser(description='Generate first frame via Nano Banana for Sora i2v.')
-    ap.add_argument('--prompt-file', required=True, help='Text file with the image prompt')
-    ap.add_argument('--output-file', required=True, help='Where to save the generated image')
-    ap.add_argument('--creator', help='Path to creator profile .md (optional, for identity context)')
-    ap.add_argument('--log-file', default=None, help='Output log file path (optional, skip logging if omitted)')
-    ap.add_argument('--label', default='frame1', help='Label for log entry')
-    ap.add_argument('--model', default='google/nano-banana-2', help='Image generation model')
-    ap.add_argument('--fallback-model', default='google/nano-banana-pro', help='Fallback model')
-    ap.add_argument('--aspect-ratio', default='9:16', help='Aspect ratio')
-    ap.add_argument('--output-format', default='png', help='Output format')
-    ap.add_argument('--poll-seconds', type=int, default=3)
-    ap.add_argument('--timeout-seconds', type=int, default=300)
-    ap.add_argument('--no-fallback', action='store_true')
-    args = ap.parse_args()
-
-    token = os.environ.get('REPLICATE_API_TOKEN')
-    if not token:
-        print('REPLICATE_API_TOKEN is not set', file=sys.stderr)
-        sys.exit(2)
-
-    prompt = load_text(args.prompt_file).strip()
-
-    # If creator profile provided, prepend identity traits as context
-    if args.creator and Path(args.creator).exists():
-        creator_text = load_text(args.creator)
-        # Extract prompt invariants section if present
-        if '## Prompt Invariants' in creator_text:
-            invariants = creator_text.split('## Prompt Invariants')[1].split('##')[0].strip()
-            prompt = f"{invariants}\n\nScene: {prompt}"
-
-    models = [args.model] + ([] if args.no_fallback else [args.fallback_model])
-    last_error = None
-
-    for idx, model in enumerate(models):
-        try:
-            prediction = create_prediction(token, model, prompt, args.aspect_ratio, args.output_format)
-            result = poll_prediction(token, prediction['urls']['get'], args.poll_seconds, args.timeout_seconds)
-            urls = extract_output_urls(result)
-            if not urls:
-                raise RuntimeError('No downloadable output URL found')
-            size = download_file(urls[0], args.output_file)
-            if args.log_file:
-                append_log(args.log_file, {
-                    'timestamp': datetime.now().isoformat(timespec='seconds'),
-                    'label': args.label,
-                    'model': model,
-                    'prompt_file': args.prompt_file,
-                    'provider_url': urls[0],
-                    'saved_file': args.output_file,
-                    'notes': f'saved ({size} bytes)' + (' via fallback' if idx > 0 else ''),
-                })
-            print(json.dumps({
-                'ok': True,
-                'model': model,
-                'output_file': args.output_file,
-                'provider_url': urls[0],
-                'bytes': size,
-                'fallback_used': idx > 0,
-            }, indent=2))
-            return
-        except Exception as e:
-            last_error = str(e)
-            if args.log_file:
-                append_log(args.log_file, {
-                    'timestamp': datetime.now().isoformat(timespec='seconds'),
-                    'label': args.label,
-                    'model': model,
-                    'prompt_file': args.prompt_file,
-                    'provider_url': 'n/a',
-                    'saved_file': 'n/a',
-                    'notes': f'failed: {last_error}',
-                })
-            if idx == len(models) - 1:
-                print(json.dumps({'ok': False, 'error': last_error}, indent=2), file=sys.stderr)
-                sys.exit(1)
-
-
-if __name__ == '__main__':
-    main()
+if __name__ == "__main__":
+    sys.exit(main())

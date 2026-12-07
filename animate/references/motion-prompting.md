@@ -1,10 +1,10 @@
-# Motion Prompting (Sora 2)
+# Motion Prompting (Kling)
 
-How to write Sora prompts that produce UGC-realistic video. Structured field format, not prose paragraphs.
+How to write Kling prompts that produce UGC-realistic video. Structured field format, not prose paragraphs.
 
 ## The structured format
 
-Sora responds better to labeled sections than flowing descriptions. Each dimension gets its own field so the model knows what controls what.
+Kling responds better to labeled sections than flowing descriptions. Each dimension gets its own field so the model knows what controls what.
 
 ```
 Camera: [shot type, device, framing, movement]
@@ -18,7 +18,7 @@ Style & mood: [format reference, emotional register, realism level]
 ## Field-by-field guidance
 
 ### Camera
-Lead with the device and shot type. Sora responds strongly to specific camera language.
+Lead with the device and shot type. Kling responds strongly to specific camera language.
 
 **UGC camera language:**
 - "handheld iPhone-style front camera" — the default for selfie UGC
@@ -48,7 +48,7 @@ Describe the person generically. The first frame already defines their appearanc
 - "pauses mid-sentence"
 
 ### Dialogue
-Include the actual script in quotes. Sora 2 generates synced audio from dialogue text.
+Include the actual script in quotes. Kling generates synced audio from dialogue text.
 
 **Delivery notes matter:**
 - "lips synced, slightly uneven pacing" — prevents robotic delivery
@@ -82,7 +82,7 @@ like a phone recording.
 | Coffee shop | ambient chatter, dishes, espresso machine, no music |
 | Podcast studio | clean, natural podcast audio. Voice is close and present with clear articulation and balanced warmth. Subtle room tone, not silent or dead. Sounds like a real conversational podcast recording, unprocessed and human. No background noise, no music. |
 
-**Key insight from testing:** For podcast audio, describe the RESULT not the gear. "Clean, natural podcast audio, voice is close and present, subtle room tone, not silent or dead" works better than naming specific microphones (SM7B, Cloudlifter) or referencing specific podcasts. Sora responds to descriptions of how audio SOUNDS, not what equipment produced it.
+**Key insight from testing:** For podcast audio, describe the RESULT not the gear. "Clean, natural podcast audio, voice is close and present, subtle room tone, not silent or dead" works better than naming specific microphones (SM7B, Cloudlifter) or referencing specific podcasts. Kling responds to descriptions of how audio SOUNDS, not what equipment produced it.
 
 ### Environment & light
 Describe the physical space and light sources. Be specific about what creates the light.
@@ -101,7 +101,7 @@ Describe the physical space and light sources. Be specific about what creates th
 This is the overall vibe instruction. Reference the format type and emotional register.
 
 **Strong style lines:**
-- "raw UGC confessional" — tells Sora the genre
+- "raw UGC confessional" — tells Kling the genre
 - "tired but relieved" — specific emotional state, not generic
 - "intimate, unpolished realism" — anti-polish instruction
 - "feels like a late-night personal video not meant for an audience" — the ultimate UGC frame

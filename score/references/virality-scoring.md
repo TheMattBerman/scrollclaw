@@ -18,7 +18,7 @@ Score each 0-100, then average.
 
 ## Scoring prompt
 
-Use a vision model (Gemini Flash, Claude) to score the final video. Extract 5 evenly-spaced frames if scoring from frames only.
+Use the agent's own vision to score the final video. Extract 5 evenly-spaced frames if scoring from frames only.
 
 ```
 Score this UGC video against 7 criteria, each 0-100.

@@ -1,41 +1,39 @@
-# Video Orchestrator: Sora + Kling
+# Video Orchestrator: A-roll + B-roll
 
-Two engines, one pipeline. Sora handles A-roll (talking head, synced dialogue). Kling handles B-roll (product shots, contextual scenes, demonstrations). They combine in post.
+Two roles, one pipeline. A-roll is the talking head with synced dialogue (Kling 3 Pro by default, Kling 4.0 with `--tier premium`). B-roll is product shots, contextual scenes and demonstrations (Kling 3 Standard by default, visual-only). They combine in post.
 
-## Why two engines
+## Why split the roles
 
-**Sora 2 excels at:**
+**A-roll (Kling i2v with native audio) excels at:**
 - Talking head with synced audio — lip sync from dialogue text
 - First-frame image-to-video with character preservation
 - Conversational, confessional, direct-to-camera energy
-- Single sustained shots (4-12 seconds of continuous motion)
+- Single sustained shots (3-15s on Kling 3; up to 30s on Kling 4.0)
 
-**Sora 2 struggles with:**
+**A-roll struggles with:**
 - Product interaction (holding, demonstrating, using specific products)
 - Multiple elements in frame (product + person + environment details)
-- Consistent brand elements across shots
 - Character doing complex physical actions
 
-**Kling 3 excels at:**
-- Element system — lock character AND product identity across shots
-- Multi-prompt sequences — choreographed shot progressions in one generation
+**B-roll (Kling, visual-only) excels at:**
 - Product-in-hand, product-on-surface, product-in-use scenes
 - B-roll beauty shots, demos, contextual imagery
+- Reference-image control via Kling Omni on Replicate (`--provider replicate`)
 
-**Kling 3 struggles with:**
-- Natural-sounding dialogue delivery (voice IDs are inconsistent)
-- The ultra-casual UGC talking-head feel (tends more polished)
+**B-roll struggles with:**
+- Matching the A-roll environment from text alone (start from an A-roll frame)
+- The ultra-casual UGC feel (tends more polished)
 
 ## The A/B-roll split
 
-### A-roll: Sora 2
+### A-roll: Kling
 The creator talking to camera. This is the anchor footage.
 
 | What | How |
 |------|-----|
-| Talking head clips | Nano Banana first frame → Sora i2v with dialogue in prompt |
+| Talking head clips | Nano Banana first frame → Kling i2v with dialogue in prompt |
 | Direct-to-camera confession | Structured motion prompt (Camera/Subject/Dialogue/Audio/Environment/Style) |
-| Reaction shots | First frame with expression → Sora i2v with subtle motion |
+| Reaction shots | First frame with expression → Kling i2v with subtle motion |
 | Opening/closing address | Same creator, same setting, different energy |
 
 ### B-roll: Kling 3
@@ -55,7 +53,7 @@ Everything that supports the story but doesn't have the creator talking to camer
 ### Phase 1: Assets
 1. Build creator profile (identity lock + voice personality)
 2. Generate character reference image with Nano Banana → this becomes **both:**
-   - Sora first frame source
+   - A-roll first frame source
    - Kling @Element1 reference
 3. Get product images → Kling @Element2
 4. Write the full script with A/B-roll markers
@@ -65,12 +63,12 @@ Everything that supports the story but doesn't have the creator talking to camer
 Mark the script for which engine handles each section:
 
 ```
-[A-ROLL: Sora — talking head, car, hook]
+[A-ROLL: Kling — talking head, car, hook]
 "so I'm sitting in my car right now… and I know that 
 sounds weird but like… this is the first time in three 
 years I'm leaving at a normal hour."
 
-[A-ROLL: Sora — talking head, car, problem]
+[A-ROLL: Kling — talking head, car, problem]
 "I used to be in that back office until ten, eleven at 
 night. not coaching. not programming. chasing people 
 for money."
@@ -85,7 +83,7 @@ late at night. Overhead fluorescent light.)
 @Element2 app dashboard showing resolved payments. 
 Close-up, hands holding phone.)
 
-[A-ROLL: Sora — talking head, car, realization]
+[A-ROLL: Kling — talking head, car, realization]
 "a buddy told me about this app… and I was like sure, 
 another one. but um. failed payments just handled 
 themselves overnight. I didn't get a single text."
@@ -95,27 +93,27 @@ themselves overnight. I didn't get a single text."
 hand, parking lot, normal hour. @Element2 app visible 
 on phone briefly. Evening light, not late night.)
 
-[A-ROLL: Sora — talking head, car, close]
+[A-ROLL: Kling — talking head, car, close]
 "anyway. I'm going home. that's — yeah. that's the 
 whole thing."
 ```
 
-### Phase 3: Generate A-roll (Sora)
-Generate each A-ROLL section as a separate Sora clip:
+### Phase 3: Generate A-roll (Kling)
+Generate each A-ROLL section as a separate A-roll clip:
 1. First frame for each clip (may reuse same frame or generate angle variations)
 2. Structured motion prompt with dialogue
 3. Download and save immediately
 
 ### Phase 4: Generate B-roll (Kling)
 Generate each B-ROLL section via Kling 3:
-1. Use character Element reference (same face as Sora clips)
+1. Use character Element reference (same face as A-roll clips)
 2. Product Element for product shots
 3. Multi-prompt for sequences
 4. Queue endpoint for anything over 5s
 
 ### Phase 4.5: Last-frame stitching (for multi-clip continuity)
-When stitching Sora A-roll clips (e.g., two 12s clips for a 24s podcast):
-1. Generate clip 1 normally (first frame → Sora i2v)
+When stitching A-roll clips (e.g., two 12s clips for a 24s podcast):
+1. Generate clip 1 normally (first frame → Kling i2v)
 2. Extract last frame of clip 1: `ffmpeg -sseof -0.1 -i clip1.mp4 -frames:v 1 last-frame.png`
 3. Use that last frame as the first frame of clip 2
 4. This creates seamless visual continuity — same pose, same lighting, same expression at the cut point
@@ -129,7 +127,7 @@ This is better than using the same original first frame for both clips (which ca
 1. Normalize all clips to same resolution (720x1280)
 2. Cut A-roll at script beat points (where B-roll cuts in)
 3. Stitch video segments (A-roll + B-roll, video only, no audio)
-4. Mix audio: Sora voice (from A-roll) + B-roll ambient (delayed to B-roll start, ~15% volume)
+4. Mix audio: A-roll voice (from A-roll) + B-roll ambient (delayed to B-roll start, ~15% volume)
 5. Post-production pass (color grade, grain, frame rate)
 6. Captions LAST (after post-production — grain degrades caption pills if applied after)
 ```
@@ -138,7 +136,7 @@ This is better than using the same original first frame for both clips (which ca
 
 ## Kling 3 API
 
-See `references/sora-api.md` for complete endpoint reference with verified field names.
+See `references/video-api.md` for complete endpoint reference with verified field names.
 
 ### Quick reference (fal.ai — primary, tested)
 
@@ -158,12 +156,12 @@ curl -s -X POST "https://queue.fal.run/fal-ai/kling-video/v3/pro/text-to-video" 
 
 **Critical field name:** `start_image_url` (NOT `start_image`) on fal.ai.
 
-### Kling on Replicate (fallback)
+### Kling on Replicate (explicit override)
 
 Use `kwaivgi/kling-v3-omni-video` for `reference_images` + `<<<image_N>>>` template support. Field name is `start_image` (NOT `start_image_url`) on Replicate.
 
-### Speed advantage
-Kling generates in ~100s vs Sora's 5-10 min. Use Kling for all B-roll.
+### Speed
+A 5s Kling B-roll clip takes about 1-2 minutes. Keep B-roll short.
 
 ## B-roll environment matching (tested — critical for quality)
 
@@ -184,18 +182,18 @@ Pick a frame that shows the environment clearly — floor, lighting, background 
 
 ## Color consistency across engines
 
-Sora and Kling produce different color profiles. This must be corrected in post:
+A-roll and B-roll tiers produce different color profiles. This must be corrected in post:
 
-1. **Establish the look from Sora A-roll** — the talking head sets the color world
+1. **Establish the look from A-roll** — the talking head sets the color world
 2. **Grade Kling B-roll to match** — adjust saturation, contrast, temperature
 3. **Apply shared grain layer** — same grain profile across all clips
-4. **Match shadow density** — Sora tends darker shadows, Kling tends lifted
+4. **Match shadow density** — A-roll (pro) tends darker shadows, B-roll (standard) tends lifted
 
 The post-production pass from `post-production.md` handles this, but pay special attention to cross-engine matching.
 
 ## Character consistency across engines
 
-The same person must look the same in Sora clips and Kling clips:
+The same person must look the same in A-roll clips and Kling clips:
 
 1. **Generate MULTIPLE context-specific first frames** with Nano Banana — one per setting
    - Podcast frame: headphones, mic, studio lighting

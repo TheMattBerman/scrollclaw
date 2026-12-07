@@ -13,13 +13,13 @@ The first 2-3 seconds is a face with an emotion. This is what stops the scroll �
 | **Happy/Excited** | Genuine smile, bright eyes, slight lean forward | Wins, discoveries, positive outcomes | "I finally found [solution]" |
 | **Confused** | Squinted eyes, tilted head, slight frown | Educational, myth-busting, "this makes no sense" | "Why does [counterintuitive thing] happen?" |
 
-## How to use with Sora
+## How to use with Kling
 
-The hook face is a 2-5 second clip generated with Sora i2v:
+The hook face is a 2-5 second clip generated with Kling i2v:
 
 1. **Generate the face with Nano Banana** — creator in the right setting, wearing the right expression. The expression is the ENTIRE prompt focus. Everything else (background, lighting) should be simple and not compete with the face.
 
-2. **Animate minimally with Sora** — the face doesn't need to talk. Subtle movement: a blink, a slight head shake, eyes widening slightly. The text overlay carries the hook message, not the voice.
+2. **Animate minimally with Kling** — the face doesn't need to talk. Subtle movement: a blink, a slight head shake, eyes widening slightly. The text overlay carries the hook message, not the voice.
 
 3. **Burn hook text on top** — using green zone positioning and platform-native fonts. The text + face create the scroll-stop together.
 

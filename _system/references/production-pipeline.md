@@ -5,7 +5,7 @@ Every ScrollClaw production follows this sequence. No exceptions. Skipping steps
 ## Pre-Flight
 
 ```bash
-bash scripts/pre-flight.sh <campaign-slug>
+bash "$SKILL_DIR/scripts/pre-flight.sh" <campaign-slug>
 ```
 
 All checks must pass before generating anything. The script validates:
@@ -30,10 +30,10 @@ Reference image → Nano Banana 2 → first-frame PNG
 
 ## Step 2: Submit i2v Clips
 
-Source: first-frame PNGs → Sora 2 image-to-video
+Source: first-frame PNGs → Kling image-to-video
 
 ```
-First-frame PNG → Sora 2 i2v → A-roll clip
+First-frame PNG → Kling i2v → A-roll clip
 ```
 
 **NEVER text-to-video for established creators.** t2v generates a different person every time. Always i2v from the reference. The only exception is the very first exploration of a new creator concept before a reference is locked.
@@ -45,11 +45,11 @@ Parallel submission is fine — fire all clips at once for speed. But chain from
 Download every clip immediately (Replicate URLs are ephemeral). Then QA each individually:
 
 - Extract thumbnails at multiple timestamps
-- Send to Gemini Flash for frame-by-frame content drift check
+- Extract frames with ffmpeg and check them with the agent's vision for content drift
 - Look for: wrong person appearing, hand artifacts, scene drift
 
 ```bash
-bash scripts/qa-check.sh workspace/campaigns/<slug>/clips/a-roll-01.mp4
+bash "$SKILL_DIR/scripts/qa-check.sh" workspace/campaigns/<slug>/clips/a-roll-01.mp4
 ```
 
 Fix problems now. Re-rolling a single clip is cheap. Re-rolling after stitch is expensive.
@@ -59,20 +59,20 @@ Fix problems now. Re-rolling a single clip is cheap. Re-rolling after stitch is 
 Use last-frame stitching for visual continuity:
 
 ```bash
-bash scripts/stitch-video.sh \
+bash "$SKILL_DIR/scripts/stitch-video.sh" \
   workspace/campaigns/<slug>/clips/a-roll-01.mp4 \
   workspace/campaigns/<slug>/clips/a-roll-02.mp4 \
   --output workspace/campaigns/<slug>/clips/stitched.mp4
 ```
 
-Normalize resolution before stitching (Sora = 720x1280, Kling = 1076x1924).
+Normalize resolution before stitching (Kling 3 pro and Kling 4.0 at 1080p are about 1080x1920; standard tiers and other overrides can differ). `stitch-video.sh` scales everything to 1080x1920.
 
 ## Step 5: Post-Production
 
 Color grade, audio normalization, grain, vignette — the realism pass.
 
 ```bash
-bash scripts/post-production.sh \
+bash "$SKILL_DIR/scripts/post-production.sh" \
   workspace/campaigns/<slug>/clips/stitched.mp4 \
   --output workspace/campaigns/<slug>/clips/post-produced.mp4
 ```
@@ -84,7 +84,7 @@ bash scripts/post-production.sh \
 Generate overlay PNG with the caption-overlay system:
 
 ```bash
-python3 assemble/scripts/caption-overlay.py \
+python3 "$SKILL_DIR/assemble/scripts/caption-overlay.py" \
   --video workspace/campaigns/<slug>/clips/post-produced.mp4 \
   --preset tiktok-wall \
   --lines "things i didn't know,would bother me about,my boyfriend..." \
@@ -105,7 +105,7 @@ ffmpeg -i post-produced.mp4 -i caption.png \
 ## Step 7: Final QA
 
 ```bash
-bash scripts/qa-check.sh workspace/campaigns/<slug>/clips/final-v1.mp4
+bash "$SKILL_DIR/scripts/qa-check.sh" workspace/campaigns/<slug>/clips/final-v1.mp4
 ```
 
 Verify:
@@ -113,7 +113,7 @@ Verify:
 - Every caption appears at correct timestamp
 - No content drift across scenes
 - Duration and resolution correct
-- Send final frame extracts to Gemini Flash for one last check
+- Check final frame extracts with the agent's vision one last time
 
 ## Step 8: Compress with Compatible Encoding
 
@@ -138,7 +138,7 @@ ffmpeg -i final.mp4 \
 |------|------|----------|
 | Pre-flight | `scripts/pre-flight.sh` | All checks pass before generating |
 | First frames | Nano Banana 2 | ALWAYS from reference image |
-| A-roll | Sora 2 i2v | NEVER t2v for established creators |
+| A-roll | Kling i2v (premium: Kling 4.0) | NEVER t2v for established creators |
 | QA clips | `scripts/qa-check.sh` + Flash | Check EVERY clip for drift |
 | Stitch | `scripts/stitch-video.sh` | Normalize resolution first |
 | Post-produce | `scripts/post-production.sh` | BEFORE captions |

@@ -62,16 +62,15 @@ import zipfile
 try:
     from PIL import Image, ImageDraw, ImageFont
 except ImportError:
-    print("Pillow not found — installing...")
-    subprocess.check_call([sys.executable, "-m", "pip", "install", "Pillow", "-q"])
-    from PIL import Image, ImageDraw, ImageFont
+    # No runtime pip install: that is a supply-chain and PEP 668 hazard.
+    sys.exit("Pillow is required: python3 -m pip install Pillow (or: sudo apt install python3-pil)")
 
 
 # ─────────────────────────────────────────────
 # Font management
 # ─────────────────────────────────────────────
 
-FONT_CACHE_DIR = os.path.expanduser("~/.cache/scrollclaw/fonts")
+FONT_CACHE_DIR = os.path.expanduser(os.environ.get("SCROLLCLAW_FONT_DIR", "~/.cache/scrollclaw/fonts"))
 TIKTOK_SANS_REGULAR = os.path.join(FONT_CACHE_DIR, "TikTokSans-Regular.ttf")
 TIKTOK_SANS_BOLD = os.path.join(FONT_CACHE_DIR, "TikTokSans-Bold.ttf")
 
@@ -84,7 +83,14 @@ FALLBACK_FONTS = [
     "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
     "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
     "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
-    "/tmp/fonts/extras/ttf/Inter-SemiBold.ttf",
+    os.path.join(FONT_CACHE_DIR, "Inter-SemiBold.ttf"),
+    "/usr/share/fonts/TTF/DejaVuSans-Bold.ttf",
+    "/usr/share/fonts/TTF/DejaVuSans.ttf",
+    "/usr/share/fonts/liberation/LiberationSans-Bold.ttf",
+    "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
+    "/System/Library/Fonts/Supplemental/Arial.ttf",
+    "/Library/Fonts/Arial.ttf",
+    "/System/Library/Fonts/Helvetica.ttc",
 ]
 
 
@@ -92,6 +98,8 @@ def download_tiktok_sans():
     """Download TikTok Sans from Google Fonts if not cached."""
     if os.path.exists(TIKTOK_SANS_REGULAR) and os.path.exists(TIKTOK_SANS_BOLD):
         return True
+    if os.environ.get("SCROLLCLAW_NO_FONT_DOWNLOAD"):
+        return False
 
     os.makedirs(FONT_CACHE_DIR, exist_ok=True)
     zip_path = os.path.join(FONT_CACHE_DIR, "tiktok-sans.zip")
@@ -118,6 +126,17 @@ def download_tiktok_sans():
     except Exception as e:
         print(f"Warning: could not download TikTok Sans: {e}", file=sys.stderr)
         return False
+
+
+def load_font(font_path, size):
+    """TrueType font if we found one, else Pillow's built-in scalable default."""
+    if font_path:
+        return ImageFont.truetype(font_path, size)
+    print("Warning: no system font found; using Pillow's default font", file=sys.stderr)
+    try:
+        return ImageFont.load_default(size=size)
+    except TypeError:  # Pillow < 10.1
+        return ImageFont.load_default()
 
 
 def find_font(weight="regular"):
@@ -194,7 +213,7 @@ PRESETS = {
 
 def get_video_resolution(video_path):
     """Get video width and height using ffprobe."""
-    for ffprobe in ["/usr/bin/ffprobe", "ffprobe"]:
+    for ffprobe in [os.environ.get("FFPROBE") or "ffprobe"]:
         try:
             result = subprocess.run(
                 [ffprobe, "-v", "quiet", "-select_streams", "v:0",
@@ -237,12 +256,7 @@ def generate_caption(config):
     scaled_stroke = max(1.0, stroke_width * scale)
 
     # Find font
-    font_path = find_font(font_weight)
-    if font_path is None:
-        print("Error: no suitable font found", file=sys.stderr)
-        sys.exit(2)
-
-    font = ImageFont.truetype(font_path, scaled_size)
+    font = load_font(find_font(font_weight), scaled_size)
 
     # Create transparent image
     img = Image.new("RGBA", (width, height), (0, 0, 0, 0))

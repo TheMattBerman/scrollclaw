@@ -129,8 +129,8 @@ Negative prompt: [anti-AI markers]
 
 The photorealism pre-prompt forces the model toward iPhone-camera output instead of AI-default aesthetic. The color JSON handles grade and lighting. The scene description handles content.
 
-### With Sora animation
-The first frame's color grading carries into the Sora i2v animation. Sora will maintain the color world of the input image. This is another reason first-frame control matters — you set the color grade once in the image, and the video inherits it.
+### With Kling animation
+The first frame's color grading carries into the Kling i2v animation. Kling keeps the color world of the input image. This is another reason first-frame control matters — you set the color grade once in the image, and the video inherits it.
 
 ### With post-production
 Even with good color reference prompts, apply the post-production color grade pass from `post-production.md`. The reference JSON gets you 80% there. Post-production handles the remaining realism details (grain, contrast fine-tuning, shadow lifting).

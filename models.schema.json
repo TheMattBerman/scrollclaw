@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ScrollClaw model registry",
+  "type": "object",
+  "required": ["schema_version", "checked_on", "models"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {"type": "integer", "enum": [1]},
+    "checked_on": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},
+    "notes": {"type": "string"},
+    "models": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "provider", "step", "mode", "tier", "status", "fields", "price", "verified_on", "source"],
+        "additionalProperties": false,
+        "properties": {
+          "id": {"type": "string", "pattern": "^[A-Za-z0-9._/-]+$"},
+          "aliases": {"type": "array", "items": {"type": "string", "pattern": "^[A-Za-z0-9._-]+$"}},
+          "provider": {"type": "string", "enum": ["fal", "replicate", "elevenlabs"]},
+          "step": {"type": "string", "enum": ["aroll", "broll", "image", "sts", "tts", "voice_design"]},
+          "mode": {"type": ["string", "null"], "enum": ["i2v", "t2v", "any", null]},
+          "tier": {"type": "string", "enum": ["standard", "premium", "override"]},
+          "status": {"type": "string", "enum": ["active", "deprecated", "sunset"]},
+          "label": {"type": "string"},
+          "availability_probe": {"type": "boolean"},
+          "unavailable_message": {"type": "string"},
+          "replacement": {"type": "string"},
+          "message": {"type": "string"},
+          "fields": {"type": "object"},
+          "price": {
+            "type": "object",
+            "required": ["unit"],
+            "properties": {
+              "unit": {"type": "string", "enum": ["usd_per_second", "usd_per_image", "credits"]},
+              "usd_per_second_audio": {"type": ["number", "null"]},
+              "usd_per_second_silent": {"type": ["number", "null"]},
+              "usd_per_image": {"type": ["number", "null"]},
+              "by_resolution": {"type": "object"}
+            },
+            "additionalProperties": false
+          },
+          "verified_on": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},
+          "source": {"type": "string", "pattern": "^https://"},
+          "notes": {"type": "string"}
+        }
+      }
+    }
+  }
+}

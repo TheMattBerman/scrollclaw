@@ -16,6 +16,11 @@ if [[ -z "$WORKSPACE" || -z "$NAME" ]]; then
     exit 1
 fi
 
+if ! [[ "$NAME" =~ ^[a-z0-9-]+$ ]]; then
+    echo "Error: creator name must be lowercase letters, digits and dashes (got: $NAME)" >&2
+    exit 2
+fi
+
 CREATORS_DIR="$WORKSPACE/creators"
 mkdir -p "$CREATORS_DIR"
 
@@ -58,16 +63,14 @@ cat > "$OUTPUT" << 'TEMPLATE'
 - Verbal tics:
 - Opinion style:
 - Script register:
-
-## Voice
 - ElevenLabs voice_id:
-- Model version: v3
-- Source: voice design / instant clone
+- Voice source: voice design (eleven_ttv_v3) / instant clone
 - Clone source:
 - Room tone preset:
 
-## Sora
-- character_id:
+## Generation notes
+- Locked first frame: frames/NAME_SLUG-frame1.png
+- A-roll tier: standard
 - created_at:
 - last_used:
 
@@ -84,8 +87,11 @@ Always include in every prompt for this creator:
 - practical lighting, not studio, not ring light
 TEMPLATE
 
-# Replace placeholder
-sed -i "s/NAME_PLACEHOLDER/${NAME^}/" "$OUTPUT"
+# Replace placeholders (portable: no sed -i, no bash 4 case conversion)
+FIRST="$(printf '%s' "${NAME:0:1}" | tr '[:lower:]' '[:upper:]')"
+DISPLAY_NAME="${FIRST}${NAME:1}"
+sed -e "s/NAME_PLACEHOLDER/${DISPLAY_NAME}/" -e "s/NAME_SLUG/${NAME}/" "$OUTPUT" > "$OUTPUT.tmp"
+mv "$OUTPUT.tmp" "$OUTPUT"
 
 echo "Created: $OUTPUT"
 echo "Fill in the profile, then use it with generate-first-frame.py --creator $OUTPUT"

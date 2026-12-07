@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# curl shim for the offline evals: refuses (and records) any non-localhost URL,
+# then hands localhost calls to the real curl.
+set -u
+SELF_DIR="$(cd "$(dirname "$0")" && pwd)"
+for arg in "$@"; do
+  case "$arg" in
+    *://*)
+      hostport="${arg#*://}"; hostport="${hostport%%/*}"; host="${hostport%%:*}"
+      case "$host" in
+        127.0.0.1|localhost|\[::1\]) ;;
+        *)
+          [ -n "${SCROLLCLAW_GUARD_LOG:-}" ] && echo "curl $arg" >> "$SCROLLCLAW_GUARD_LOG"
+          echo "network guard: blocked curl to $arg" >&2
+          exit 97 ;;
+      esac ;;
+  esac
+done
+OLD_IFS="$IFS"; IFS=':'
+for dir in $PATH; do
+  [ "$dir" = "$SELF_DIR" ] && continue
+  if [ -x "$dir/curl" ]; then IFS="$OLD_IFS"; exec "$dir/curl" "$@"; fi
+done
+echo "curl not found" >&2
+exit 127

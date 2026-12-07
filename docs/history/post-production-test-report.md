@@ -1,3 +1,5 @@
+> Historical record from ScrollClaw 1.x. Kept for reference; `python3 evals/run.py` (FfmpegTests) replaces it.
+
 # Post-Production Script Test Report
 **Date:** 2026-03-23  
 **Script:** `skills/sora-ugc/scripts/post-production.sh`  

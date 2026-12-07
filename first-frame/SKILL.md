@@ -1,16 +1,6 @@
 ---
 name: scrollclaw-first-frame
-description: "Generate the canonical first frame with Nano Banana 2. Composition, character, environment, and color — all locked before animation. The visual design gate."
-metadata:
-  openclaw:
-    emoji: "🖼️"
-    user-invocable: true
-    triggers:
-      - "first frame"
-      - "generate frame"
-      - "nano banana"
-      - "ugc frame"
-      - "canonical face"
+description: "ScrollClaw first-frame stage: generate the canonical first frame with Nano Banana 2.1 (Nano Banana Pro with --tier premium). Composition, character, environment and color are locked here before animation. Use when the user says 'first frame', 'generate frame', 'nano banana', 'ugc frame' or 'make a face image'. Shows a cost estimate and waits for approval before spending."
 ---
 
 # First Frame
@@ -21,7 +11,7 @@ Frame 1 is a visual design problem, not a copywriting problem. Read `references/
 
 ## Prerequisites
 
-- Script approved (from `/persona`)
+- Script approved (from **persona**)
 - Creator profile exists in `workspace/campaigns/<slug>/creators/` or `workspace/creators/`
 - Brand context loaded
 
@@ -33,17 +23,31 @@ Read `references/first-frame-prompting.md` for the full system. This is what mak
 2. **Color reference JSON** — extracted from a real reference photo, not described in text. See `_system/references/color-reference-system.md`.
 3. **Scene description** — creator identity + environment + expression + composition
 
-Include "no text, no words, no letters, no writing" in negative prompt to prevent Sora from hallucinating text into the video.
+Include "no text, no words, no letters, no writing" in negative prompt to prevent the video model from hallucinating text into the clip.
 
 ## Generation
 
+Models (from `$SKILL_DIR/models.json`): `--tier standard` (default) is `google/nano-banana-2.1` at 2K; `--tier premium` is `google/nano-banana-pro`. Replicate doesn't publish Nano Banana prices, so the estimate says "unknown" and `--max-usd` is the hard cap per image (fal lists 2.1 at about $0.04-0.06; a $0.10 cap is a sensible ask). There is no automatic fallback model.
+
 ```bash
-python3 scripts/generate-first-frame.py \
+# 1. Estimate (exits 3, nothing sent)
+python3 "$SKILL_DIR/scripts/generate-first-frame.py" \
   --prompt-file workspace/campaigns/<slug>/frame1-prompt.txt \
   --output-file workspace/campaigns/<slug>/frames/frame1.png \
   --creator workspace/campaigns/<slug>/creators/creator-<name>.md \
   --log-file workspace/campaigns/<slug>/output-log.md \
   --aspect-ratio "9:16"
+
+# 2. After the user approves the cap
+python3 "$SKILL_DIR/scripts/generate-first-frame.py" ... --max-usd 0.10
+
+# Every later frame chains from the approved frame 1 (sent as image_input)
+python3 "$SKILL_DIR/scripts/generate-first-frame.py" \
+  --prompt-file workspace/campaigns/<slug>/frame2-prompt.txt \
+  --output-file workspace/campaigns/<slug>/frames/frame2.png \
+  --reference workspace/campaigns/<slug>/frames/frame1.png \
+  --creator workspace/campaigns/<slug>/creators/creator-<name>.md \
+  --max-usd 0.10
 ```
 
 ## Multi-Frame Formats (Visual Reference Chaining)
@@ -52,7 +56,7 @@ For formats with multiple settings (podcast Dan, gym Dan, car Dan):
 
 1. Generate frame 1 FIRST (the canonical face)
 2. Review and approve frame 1
-3. ALL subsequent frames MUST use frame 1 as visual reference
+3. ALL subsequent frames MUST use frame 1 as visual reference (`--reference frames/frame1.png`)
 4. Do NOT generate frames in parallel from text descriptions alone — causes face drift
 5. For Visual Transformation (5-6 frames): generate sequentially, each referencing frame 1
 
@@ -86,7 +90,8 @@ Once frame 1 is locked, the rest chain from it.
 |------|-------|
 | `workspace/campaigns/<slug>/frames/frame1.png` | Canonical face — referenced by all subsequent frames and animation |
 | `workspace/campaigns/<slug>/frames/environment-frame.png` | Context-specific frames for multi-setting formats |
-| `workspace/campaigns/<slug>/output-log.md` | Prompt params, model version, generation time (append-only) |
+| `workspace/campaigns/<slug>/output-log.md` | Model, provider, request id, estimate (append-only) |
+| `workspace/campaigns/<slug>/spend-ledger.jsonl` | One row per paid job (written by the script) |
 
 ### Context loading
 
@@ -103,13 +108,13 @@ Once frame 1 is locked, the rest chain from it.
 - Required: approved script plus a creator profile
 - Optional: campaign brief, color reference inputs, global creator fallback profile
 - Format: workspace markdown files plus prompt text
-- Source: `/persona`, `workspace/campaigns/<slug>/brief.md`, and `_system/references/color-reference-system.md`
+- Source: **persona**, `workspace/campaigns/<slug>/brief.md`, and `_system/references/color-reference-system.md`
 
 ### Output
 - Produces: one canonical face image and any context-specific environment frames needed for the format
 - Format: PNG files in `workspace/campaigns/<slug>/frames/` plus prompt log entries in `output-log.md`
 - Default behavior: generate `frame1.png` first, stop for review, then chain any additional frames from it
-- Downstream use: `/animate` and `/b-roll`
+- Downstream use: **animate** and **b-roll**
 
 ### Validation
 - Pre-conditions: script is approved, creator profile exists, and the target setting is clear enough to visualize
@@ -124,4 +129,4 @@ Once frame 1 is locked, the rest chain from it.
 
 ## Next Step
 
-Frame 1 approved → run `/animate` for A-roll or `/b-roll` for environment shots.
+Frame 1 approved → run **animate** for A-roll or **b-roll** for environment shots.

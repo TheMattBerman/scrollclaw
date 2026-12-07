@@ -1,24 +1,11 @@
 ---
 name: scrollclaw-brand-setup
-description: "One-time brand initialization. Given a brand name and URL, researches the brand and generates the three workspace/brand/ files that the rest of the pipeline reads. Run once per brand before any campaign work."
-metadata:
-  openclaw:
-    emoji: "🏷️"
-    user-invocable: true
-    triggers:
-      - "brand setup"
-      - "set up a brand"
-      - "initialize brand"
-      - "new brand"
-      - "brand research"
-      - "brand init"
-      - "setup brand"
-      - "brand profile"
+description: "ScrollClaw brand-setup stage: one-time brand initialization. Given a brand name and URL, research the brand and write the three workspace/brand/ files the rest of the pipeline reads. Use when the user says 'brand setup', 'set up a brand', 'initialize brand', 'new brand' or 'brand research'."
 ---
 
 # Brand Setup
 
-One-time initialization. Run this before your first campaign to populate the three brand files that every other skill reads. After this, you never need GrowthClaw or manual templates.
+One-time initialization. Run this before your first campaign to populate the three brand files that every other skill reads. After this, you don't need manual templates.
 
 ## What This Does
 
@@ -130,7 +117,7 @@ After generating the three files:
 1. **Existence check:** all three files exist in `workspace/brand/`
 2. **Substance check:** each file has real, specific content — not just headers with generic filler
 3. **Specificity test:** could a script writer use these files without ever visiting the brand's website? If not, the files need more detail
-4. **Pre-flight check:** run `bash scripts/pre-flight.sh` brand checks — the brand section should pass
+4. **Pre-flight check:** run `bash "$SKILL_DIR/scripts/pre-flight.sh"` brand checks — the brand section should pass
 
 Show the user a summary:
 
@@ -141,7 +128,7 @@ Show the user a summary:
   ✓ workspace/brand/positioning.md — <one-line positioning>
   ✓ workspace/brand/audience.md — <primary ICP summary>
 
-Files are ready. Run /persona to start your first campaign.
+Files are ready. Run **persona** to start your first campaign.
 ```
 
 ## Step 5: Handle Existing Files
@@ -168,9 +155,9 @@ Never silently overwrite existing brand files.
 ### Writes
 | File | Notes |
 |------|-------|
-| `workspace/brand/voice-profile.md` | Brand voice, tone, vocabulary, example phrases. Read by `/persona` for script calibration. |
-| `workspace/brand/positioning.md` | Differentiation, value props, competitive landscape. Read by `/persona` for pain point emphasis. |
-| `workspace/brand/audience.md` | ICP, customer language, creator archetype guidance. Read by `/persona` for creator selection. |
+| `workspace/brand/voice-profile.md` | Brand voice, tone, vocabulary, example phrases. Read by **persona** for script calibration. |
+| `workspace/brand/positioning.md` | Differentiation, value props, competitive landscape. Read by **persona** for pain point emphasis. |
+| `workspace/brand/audience.md` | ICP, customer language, creator archetype guidance. Read by **persona** for creator selection. |
 
 ### Context loading (show this to the user at session start)
 
@@ -194,7 +181,7 @@ Never silently overwrite existing brand files.
 - Produces: three brand context files in `workspace/brand/`
 - Format: structured markdown files following the schemas defined in Step 3
 - Default behavior: research the brand, generate all three files, validate, and present summary
-- Downstream use: `/persona` (reads all three files), and indirectly every other pipeline skill
+- Downstream use: **persona** (reads all three files), and indirectly every other pipeline skill
 
 ### Validation
 - Pre-conditions: brand name and URL are provided; workspace/ directory exists (create if not)
@@ -203,4 +190,4 @@ Never silently overwrite existing brand files.
 
 ## Next Step
 
-Brand files populated → run `/persona` to start your first campaign.
+Brand files populated → run **persona** to start your first campaign.

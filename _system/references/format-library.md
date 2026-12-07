@@ -11,7 +11,7 @@ Pick the format, adapt the shots to your product, fill in the script.
 The workhorse. One person, one camera, honest opinion. This is where most campaigns should start.
 
 **When to use:** product reviews, software reactions, honest takes, "I tried this" content, car confessions
-**Duration:** 15-25 seconds (2-3 Sora segments)
+**Duration:** 15-25 seconds (2-3 clips)
 **Camera:** front-facing selfie angle, slightly off-center, stationary with micro-shake
 
 ### Shot breakdown
@@ -44,7 +44,7 @@ Emotive face stops the scroll, then hard cut to product demo. The proven 15-seco
 | Result/CTA | 13-15 | The outcome visible. Clean screen showing the result. Or cut back to face with relieved/happy expression. | Same or back to face | Satisfied, understated |
 
 ### The hook face
-Read `references/hook-emotions.md` for the full emotion taxonomy and Nano Banana prompt templates. The face is generated with Sora i2v — one expression, minimal animation, no dialogue. The text overlay carries the message.
+Read `references/hook-emotions.md` for the full emotion taxonomy and Nano Banana prompt templates. The face is generated with Kling i2v — one expression, minimal animation, no dialogue. The text overlay carries the message.
 
 ### The demo section
 - **App/SaaS:** real app screenshots or screen recordings composited onto phone/laptop. AI cannot generate readable UI.
@@ -72,7 +72,7 @@ Person on screen with subtle movement, overwhelmed by dense text that fills the 
 
 ### Production
 1. Generate face/scene with Nano Banana (person with a relevant expression — knowing smirk, eye roll, relatable "yep" energy)
-2. Animate with Sora i2v (4-8s, SUBTLE movement only — not talking, not dramatic. A blink, hair touch, slight head tilt. The person is the backdrop, the text is the content.)
+2. Animate with Kling i2v (4-8s, SUBTLE movement only — not talking, not dramatic. A blink, hair touch, slight head tilt. The person is the backdrop, the text is the content.)
 3. Burn dense text overlay on top (NO pill background — just white text with drop shadow)
 
 ### Text style (critical — must match TikTok native)
@@ -105,7 +105,7 @@ The cognitive load mismatch (too much text, too little time) triggers the comple
 
 ## 4. Visual Transformation Story
 
-Faceless. All generated imagery. Strong named hook. Static images animated through Sora and stitched together to tell a visual story.
+Faceless. All generated imagery. Strong named hook. Static images animated with Kling and stitched together to tell a visual story.
 
 This format has two speeds:
 
@@ -141,13 +141,13 @@ This format has two speeds:
 ### Production pipeline
 1. Name the transformation (for full narrative — the name IS the hook)
 2. Generate images with Nano Banana (lock character identity across all)
-3. Animate each with Sora i2v (4-5 seconds each, subtle motion only)
+3. Animate each with Kling i2v (4-5 seconds each, subtle motion only)
 4. Stitch segments (ffmpeg concat)
 5. Add text overlays and/or voiceover in post
 6. Color grade for consistency across all segments
 
 ### Character consistency
-Same person in every frame. Same face, same distinguishing features, different wardrobe/setting as the story progresses. Same Nano Banana reference and Sora character_id throughout.
+Same person in every frame. Same face, same distinguishing features, different wardrobe/setting as the story progresses. Same Nano Banana reference and canonical first frame throughout.
 
 ---
 
@@ -163,7 +163,7 @@ The format that crossed $100k. Talking-head bookends with a voiceover slideshow 
 | Segment | Seconds | What happens | Camera | Energy |
 |---------|---------|-------------|--------|--------|
 | Talking head — before state | 0-6 | Creator in their "before" context. Uses exact language from persona research. States the problem with personal specificity. | Selfie, slightly tired/frustrated energy, real environment | Heavy, honest, identification |
-| Slideshow — mechanism bridge | 6-18 | AI voiceover narrates how/why the product works over contextual images. Images align with each voiceover moment — not generic product shots. | Generated images animated with subtle Sora motion (slow zoom, parallax, gentle drift) | Explanatory, building, visual variety |
+| Slideshow — mechanism bridge | 6-18 | AI voiceover narrates how/why the product works over contextual images. Images align with each voiceover moment — not generic product shots. | Generated images animated with subtle Kling motion (slow zoom, parallax, gentle drift) | Explanatory, building, visual variety |
 | Talking head — after state | 18-25+ | Creator in their "after" context. The specific transformation moment — not "it worked" but the exact scene where they knew. | Same selfie setup, visibly different energy | Resolved, genuine, specific |
 
 ### Why the slideshow section works
@@ -178,10 +178,10 @@ Pure talking-head content loses retention during the mechanism bridge. The slide
 ### Production pipeline
 1. Persona research first (see `persona-research.md`) — minimum 60 minutes
 2. Script with exact phrases from reviews
-3. Generate creator "before" state → Sora i2v (bookend 1)
+3. Generate creator "before" state → Kling i2v (bookend 1)
 4. Generate 4-6 contextual images for slideshow (matched to voiceover moments)
-5. Animate slideshow images → Sora i2v (3-4 seconds each)
-6. Generate creator "after" state → Sora i2v (bookend 2)
+5. Animate slideshow images → Kling i2v (3-4 seconds each)
+6. Generate creator "after" state → Kling i2v (bookend 2)
 7. Generate voiceover (add room tone and background noise)
 8. Stitch all segments, full post-production pass
 
@@ -198,7 +198,7 @@ Fake podcast clip. Creator as "guest" — Shure mic, over-ear headphones, warm l
 Borrows authority from the podcast context. Viewers perceive podcast guests as credible experts, not advertisers. The mic + headphones + warm lighting signals "invited to speak" not "selling something."
 
 **When to use:** expert positioning, credibility plays, product recommendations needing authority, founder stories, industry takes
-**Duration:** 8-20 seconds (1-2 Sora segments)
+**Duration:** 8-20 seconds (1-2 clips)
 **Camera:** medium close-up, slightly off-center, steady (NOT handheld — podcasts use tripods)
 
 ### The podcast set
@@ -224,7 +224,7 @@ Borrows authority from the podcast context. Viewers perceive podcast guests as c
 
 ### Production notes
 - Camera is steady (not handheld). Creator shifts, camera doesn't.
-- **Audio (tested):** describe the result, not the gear. What works: "Clean, natural podcast audio. Voice is close and present with clear articulation and balanced warmth. Subtle room tone, not silent or dead. Sounds like a real conversational podcast recording, unprocessed and human. No background noise, no music." What doesn't work: naming specific mics (SM7B), referencing specific podcasts, or ASMR framing. Sora responds to how audio sounds, not what equipment produced it.
+- **Audio (tested):** describe the result, not the gear. What works: "Clean, natural podcast audio. Voice is close and present with clear articulation and balanced warmth. Subtle room tone, not silent or dead. Sounds like a real conversational podcast recording, unprocessed and human. No background noise, no music." What doesn't work: naming specific mics (SM7B), referencing specific podcasts, or ASMR framing. Kling responds to how audio sounds, not what equipment produced it.
 - Color grade warmer — amber/warm tones correct here (real podcast studios have warm lighting).
 
 ---

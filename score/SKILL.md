@@ -1,16 +1,6 @@
 ---
 name: scrollclaw-score
-description: "Score UGC videos for virality before publishing. 7 criteria, 0-100 each. Only 70+ gets published."
-metadata:
-  openclaw:
-    emoji: "📊"
-    user-invocable: true
-    triggers:
-      - "score video"
-      - "virality score"
-      - "ugc score"
-      - "rate ugc"
-      - "video quality check"
+description: "ScrollClaw score stage: score a UGC video for virality before publishing. 7 criteria, 0-100 each; only 70+ gets published. Use when the user says 'score video', 'virality score', 'ugc score', 'rate ugc' or 'is this ready to publish'."
 ---
 
 # Virality Scoring
@@ -29,6 +19,8 @@ Score every video before publishing. Read `references/virality-scoring.md` for t
 6. **Completion Likelihood** — Will viewers watch to the end?
 7. **Shareability** — Would someone send this to a friend?
 
+If `workspace/campaigns/<slug>/rival-hooks.md` exists, also note **Hook differentiation vs rival-hooks.md**: does our hook sound like the rivals' (flag it) or take the white space? Note it in the score card; it does not change the 0-100 total.
+
 ## Thresholds
 
 | Score | Action |
@@ -44,11 +36,11 @@ Score every video before publishing. Read `references/virality-scoring.md` for t
 3. Calculate average
 4. If below threshold, identify the weakest dimensions
 5. Route back to the appropriate skill:
-   - Hook/scroll-stop weak → `/first-frame` (regenerate canonical face)
-   - Pacing/completion weak → `/persona` (restructure script)
-   - Emotional impact weak → `/persona` (better language from research)
-   - Text readability weak → `/assemble` (fix captions)
-   - Audio/voice issues → `/assemble` (re-run S2S)
+   - Hook/scroll-stop weak → **first-frame** (regenerate canonical face)
+   - Pacing/completion weak → **persona** (restructure script)
+   - Emotional impact weak → **persona** (better language from research)
+   - Text readability weak → **assemble** (fix captions)
+   - Audio/voice issues → **assemble** (re-run S2S)
 
 ## Brand Memory Integration
 
@@ -58,6 +50,7 @@ Score every video before publishing. Read `references/virality-scoring.md` for t
 | `workspace/campaigns/<slug>/clips/final-*.mp4` | Video(s) to score |
 | `workspace/campaigns/<slug>/brief.md` | Original campaign goals — score against intent, not just virality |
 | `workspace/campaigns/<slug>/persona-research.md` | Whether the script language matches real customer language |
+| `workspace/campaigns/<slug>/rival-hooks.md` | Optional (from stealads-research): hook differentiation check |
 
 ### Writes
 | File | Notes |
@@ -102,7 +95,7 @@ Never overwrite this file. Only append.
 - Required: at least one final assembled clip
 - Optional: campaign brief, persona research, prior campaign learnings
 - Format: workspace video files plus markdown context
-- Source: `/assemble`, `workspace/campaigns/<slug>/brief.md`, and `persona-research.md`
+- Source: **assemble**, `workspace/campaigns/<slug>/brief.md`, and `persona-research.md`
 
 ### Output
 - Produces: one score card per clip, a go/no-go decision, and appended learnings
@@ -127,9 +120,12 @@ Never overwrite this file. Only append.
 For campaign batches, score all variants and rank. Publish only the 70+ tier. Below-60 variants get regenerated, not tweaked.
 
 ```bash
-bash scripts/batch-campaign.sh \
+bash "$SKILL_DIR/scripts/batch-campaign.sh" \
   --workspace workspace/campaigns/<slug> \
   --creators workspace/campaigns/<slug>/creators/ \
   --formats "talking-head,pov-demo,podcast-clip" \
-  --dual-output
+  --image-dir workspace/campaigns/<slug>/frames \
+  --dry-run
+# prints every row and the total estimate; then, after the user approves the total:
+#   ... --max-usd <total> --yes
 ```
