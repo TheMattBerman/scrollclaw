@@ -1,12 +1,4 @@
----
-name: _scrollclaw-system
-description: "ScrollClaw system — core doctrine, format selection, pipeline routing, and anti-patterns. Loaded into every UGC conversation."
-metadata:
-  openclaw:
-    always: true
-    user-invocable: false
-    emoji: "🎬"
----
+<!-- ScrollClaw doctrine. Not a skill: the router (SKILL.md) tells the agent to read this first. -->
 
 # ScrollClaw System
 
@@ -18,9 +10,9 @@ AI video defaults to cinematic. Sweeping drone shots. Perfect lighting. Orchestr
 
 **Anti-polish is the product.** Every decision optimizes for "could a real person have shot this on their phone." Impressive is the enemy.
 
-**Creators are persistent.** AI creators have locked identities — same face, same hair, same build across every clip. First-frame consistency: generate one canonical face with Nano Banana, feed it to every Sora/Kling i2v generation. Read `references/creator-system.md`.
+**Creators are persistent.** AI creators have locked identities — same face, same hair, same build across every clip. First-frame consistency: generate one canonical face with Nano Banana, feed it to every Kling i2v generation. Read `references/creator-system.md`.
 
-**First frame controls everything.** Generate frame 1 with Nano Banana 2 (composition, character, environment, color locked), then animate with Sora 2 i2v. Text-to-video is the fallback.
+**First frame controls everything.** Generate frame 1 with Nano Banana (composition, character, environment, color locked), then animate with Kling i2v. Text-to-video is the fallback.
 
 **Save first, watch later.** Replicate URLs are ephemeral. Every output gets downloaded immediately.
 
@@ -49,18 +41,18 @@ Read `references/format-library.md` for shot-by-shot blueprints. Read `reference
 
 | Step | Skill | What happens |
 |------|-------|-------------|
-| 0. Brand setup (one-time) | `/brand-setup` | Research brand, generate voice/positioning/audience files |
-| 1. Persona research | `/persona` | Mine reviews, extract real language |
-| 2. Brand context | `/persona` | Load brand voice, know the product |
-| 3. Creator profiles | `/persona` | Lock identity in `workspace/campaigns/<slug>/creators/` or `workspace/creators/` |
-| 4. Format + Script | `/persona` | Choose format, write script with visual beats |
-| 5. First frame | `/first-frame` | Nano Banana 2 → canonical face image |
-| 6. Animate (A-roll) | `/animate` | Sora 2 i2v → talking head clips |
-| 7. B-roll | `/b-roll` | Kling 3 → environment/product shots |
-| 8. Stitch + Audio | `/assemble` | Multi-clip stitching, ElevenLabs S2S voice |
-| 9. Post-production | `/assemble` | Color grade, grain, frame rate, phone test |
-| 10. Captions | `/assemble` | Native-style caption overlays (LAST step) |
-| 11. Score | `/score` | Virality scoring — 70+ to publish |
+| 0. Brand setup (one-time) | **brand-setup** | Research brand, generate voice/positioning/audience files |
+| 1. Persona research | **persona** | Mine reviews, extract real language |
+| 2. Brand context | **persona** | Load brand voice, know the product |
+| 3. Creator profiles | **persona** | Lock identity in `workspace/campaigns/<slug>/creators/` or `workspace/creators/` |
+| 4. Format + Script | **persona** | Choose format, write script with visual beats |
+| 5. First frame | **first-frame** | Nano Banana 2 → canonical face image |
+| 6. Animate (A-roll) | **animate** | Kling i2v → talking head clips (`--tier premium` = Kling 4.0) |
+| 7. B-roll | **b-roll** | Kling 3 → environment/product shots |
+| 8. Stitch + Audio | **assemble** | Multi-clip stitching, ElevenLabs S2S voice |
+| 9. Post-production | **assemble** | Color grade, grain, frame rate, phone test |
+| 10. Captions | **assemble** | Native-style caption overlays (LAST step) |
+| 11. Score | **score** | Virality scoring — 70+ to publish |
 
 ## Anti-Patterns
 
@@ -84,7 +76,7 @@ Read `references/taste-calibration.md` for before/after examples that show what 
 
 **Output:** video clips (MP4), first-frame images (PNG), creator profiles, scripts, prompt logs. Default 9:16 vertical.
 
-**Env:** FAL_KEY (primary), REPLICATE_API_TOKEN (Nano Banana + fallback), ELEVENLABS_API_KEY (multi-clip voice), OPENROUTER_API_KEY (Gemini virality scoring).
+**Env:** FAL_KEY (video), REPLICATE_API_TOKEN (Nano Banana first frames, optional Replicate override), ELEVENLABS_API_KEY (multi-clip voice). Scoring uses the agent's own vision. Every paid script needs `--max-usd`; see the root SKILL.md spend rules.
 
 ## Brand & Campaign Context
 
@@ -96,14 +88,14 @@ ScrollClaw persists work across sessions using a structured workspace. Campaign 
 
 ```
 workspace/
-├── brand/                    ← Read-only for ScrollClaw (written by /brand-setup, GrowthClaw, or manually)
+├── brand/                    ← Read-only for ScrollClaw (written by **brand-setup**, another brand skill, or manually)
 │   ├── voice-profile.md      ← Brand voice → informs script tone
 │   ├── positioning.md        ← Differentiation → informs persona research
 │   └── audience.md           ← ICP → informs creator archetype selection
 ├── creators/                 ← Global creator profiles (reusable across campaigns)
 └── campaigns/<slug>/
     ├── brief.md              ← Campaign brief (from assets/campaign-brief-template.md)
-    ├── persona-research.md   ← Written by /persona
+    ├── persona-research.md   ← Written by **persona**
     ├── creators/             ← Campaign-specific creator overrides
     ├── scripts/              ← Approved scripts
     ├── frames/               ← First frames + context frames
@@ -117,13 +109,13 @@ workspace/
 
 | Skill | Reads | Writes |
 |-------|-------|--------|
-| `/brand-setup` | Brand website, social profiles, reviews, competitors (scraped) | `brand/voice-profile.md`, `brand/positioning.md`, `brand/audience.md` |
-| `/persona` | `brand/{voice-profile,positioning,audience}.md`, campaign brief | `persona-research.md`, `creators/`, `scripts/` |
-| `/first-frame` | `creators/`, `scripts/`, campaign brief | `frames/`, `output-log.md` |
-| `/animate` | `frames/`, `scripts/`, `creators/` | `clips/a-roll-*.mp4`, `output-log.md` |
-| `/b-roll` | `frames/`, `clips/a-roll-*`, `scripts/` | `clips/b-roll-*.mp4`, `output-log.md` |
-| `/assemble` | `clips/*`, `scripts/`, `creators/` | `clips/final-*.mp4`, `output-log.md` |
-| `/score` | `clips/final-*`, campaign brief, `persona-research.md` | `scores/`, `learnings.md` |
+| **brand-setup** | Brand website, social profiles, reviews, competitors (scraped) | `brand/voice-profile.md`, `brand/positioning.md`, `brand/audience.md` |
+| **persona** | `brand/{voice-profile,positioning,audience}.md`, campaign brief | `persona-research.md`, `creators/`, `scripts/` |
+| **first-frame** | `creators/`, `scripts/`, campaign brief | `frames/`, `output-log.md` |
+| **animate** | `frames/`, `scripts/`, `creators/` | `clips/a-roll-*.mp4`, `output-log.md` |
+| **b-roll** | `frames/`, `clips/a-roll-*`, `scripts/` | `clips/b-roll-*.mp4`, `output-log.md` |
+| **assemble** | `clips/*`, `scripts/`, `creators/` | `clips/final-*.mp4`, `output-log.md` |
+| **score** | `clips/final-*`, campaign brief, `persona-research.md` | `scores/`, `learnings.md` |
 
 ### Rules for reading brand memory
 
@@ -135,7 +127,7 @@ workspace/
 
 - `output-log.md` and `learnings.md` are **append-only** — never overwrite
 - Creator profiles: global ones go in `workspace/creators/`, campaign overrides in `workspace/campaigns/<slug>/creators/`
-- Skills own their outputs. `/persona` owns `persona-research.md`. `/score` owns `scores/` and `learnings.md`.
+- Skills own their outputs. **persona** owns `persona-research.md`. **score** owns `scores/` and `learnings.md`.
 
 ## Common Mistakes (from live production sessions)
 
@@ -146,7 +138,7 @@ These mistakes have been made in real sessions. Every one of them wasted time an
 The creator system exists to lock visual identity. Every first frame must be generated from the creator's canonical reference image using i2v. Generating 7 random people instead of using Jess's locked reference was the biggest waste in session 2.
 
 **Wrong:** text-to-image → random person → animate
-**Right:** reference image → Nano Banana 2 → first frame → Sora 2 i2v
+**Right:** reference image → Nano Banana → first frame → Kling i2v
 
 ### Never use text-to-video for established creators — always i2v
 
@@ -162,7 +154,7 @@ raw clips → stitch → post-produce → THEN captions (LAST)
 
 ### Always QA with vision model after stitch
 
-Use Gemini Flash to scrub every clip frame-by-frame after stitching. It catches content drift (wrong person appearing mid-clip), hand artifacts, and scene inconsistencies that are easy to miss on a quick watch. Don't wait for the user to catch problems.
+Use the agent's vision (extract frames with ffmpeg) to scrub every clip frame-by-frame after stitching. It catches content drift (wrong person appearing mid-clip), hand artifacts, and scene inconsistencies that are easy to miss on a quick watch. Don't wait for the user to catch problems.
 
 ### Always use compatible encoding defaults
 
@@ -175,7 +167,7 @@ Use Gemini Flash to scrub every clip frame-by-frame after stitching. It catches 
 ### Always run pre-flight before generating
 
 ```bash
-bash scripts/pre-flight.sh <campaign-slug>
+bash "$SKILL_DIR/scripts/pre-flight.sh" <campaign-slug>
 ```
 
 Validates workspace structure, creator profiles, reference images, scripts, and caption plans. Catches missing prerequisites before you waste API calls.

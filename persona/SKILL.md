@@ -1,19 +1,6 @@
 ---
 name: scrollclaw-persona
-description: "Start of the UGC pipeline for persona research, creator profiles, format selection, and scriptwriting. Use when the user is clearly asking for messaging work rather than broad full-pipeline orchestration."
-metadata:
-  openclaw:
-    emoji: "🎭"
-    user-invocable: true
-    triggers:
-      - "persona research"
-      - "ugc persona"
-      - "ugc script"
-      - "ugc research"
-      - "write ugc script"
-      - "creator profile"
-      - "format selection"
-      - "script rewrite"
+description: "ScrollClaw persona stage: start of the UGC pipeline. Persona research, creator profiles, format selection and scriptwriting. Use when the user says 'persona research', 'ugc persona', 'ugc script', 'ugc research', 'create a creator' or 'write a script'."
 ---
 
 # Persona & Script
@@ -31,6 +18,8 @@ You're looking for exact language, not information:
 
 Specific language produces viewers who can viscerally imagine the result. Generic language produces viewers who merely understand it's possible. The first converts. The second doesn't.
 
+**Optional, offer once:** if the StealAds connector is available, ask whether the user wants a quick look at what rivals and the category are running first. If yes, run **stealads-research** and read `workspace/campaigns/<slug>/rival-hooks.md` before writing hooks; aim for the white space, not their lines. If no or not connected, continue without it.
+
 ## Step 2: Brand Context
 
 Load brand voice file if it exists. Know the product, the audience, the vibe.
@@ -40,20 +29,20 @@ Load brand voice file if it exists. Know the product, the audience, the vibe.
 Each creator gets a profile in `workspace/campaigns/<slug>/creators/creator-<name>.md` for campaign-specific work, or `workspace/creators/creator-<name>.md` for reusable global profiles. Read `references/script-voice.md` for voice calibration.
 
 ```bash
-bash scripts/create-creator.sh <workspace> <creator-name>
+bash "$SKILL_DIR/scripts/create-creator.sh" <workspace> <creator-name>
 ```
 
 ## Step 4: Format Selection
 
-Refer to the format table in the system context (loaded automatically). Ask the user what they're making and guide them.
+Refer to the format table in `$SKILL_DIR/_system/DOCTRINE.md` (read it if you haven't yet). Ask the user what they're making and guide them.
 
-**For Hook Face + Demo:** always recommend real demo footage (screen recording) over AI-generated demo. The hook face stops the scroll — the demo should be the real product. Use `scripts/build-hook-demo.sh` to combine.
+**For Hook Face + Demo:** always recommend real demo footage (screen recording) over AI-generated demo. The hook face stops the scroll — the demo should be the real product. Use `"$SKILL_DIR/scripts/build-hook-demo.sh"` to combine.
 
 ## Step 5: Script
 
 Read `references/script-voice.md`. Use exact phrases from persona research. Test every line: if it sounds like a copywriter wrote it, rewrite until it sounds like someone talking to their phone.
 
-**FORMAT ENFORCEMENT (mandatory):** Before writing, pull the shot breakdown from `the format table in the system context (loaded automatically)` for the chosen format. The script MUST map to the shot breakdown:
+**FORMAT ENFORCEMENT (mandatory):** Before writing, pull the shot breakdown from the format table in `$SKILL_DIR/_system/DOCTRINE.md` for the chosen format. The script MUST map to the shot breakdown:
 
 | Format | Script must have |
 |--------|-----------------|
@@ -68,7 +57,7 @@ Read `references/script-voice.md`. Use exact phrases from persona research. Test
 
 **Present the script to the user for approval** before generating anything. Include the segment mapping. User can override with "skip approval" for autonomous generation.
 
-Mark the script with `[A-ROLL]` and `[B-ROLL]` tags. A-roll = Sora (talking head + dialogue). B-roll = Kling (everything else). Voice runs continuously over B-roll.
+Mark the script with `[A-ROLL]` and `[B-ROLL]` tags. A-roll = the image-to-video A-roll model with native dialogue (talking head). B-roll = Kling, visual-only (everything else). Voice runs continuously over B-roll.
 
 ## Brand Memory Integration
 
@@ -112,7 +101,7 @@ Handle missing files gracefully. Never error. Proceed standalone with a note.
 - Produces: persona research, creator profile(s), and one approved script with `[A-ROLL]` and `[B-ROLL]` tags
 - Format: markdown files in `workspace/campaigns/<slug>/` plus inline script review for approval
 - Default behavior: do the research, choose the format, and present the script for approval before any visual generation
-- Downstream use: `/first-frame`, `/animate`, `/b-roll`, `/assemble`, `/score`
+- Downstream use: **first-frame**, **animate**, **b-roll**, **assemble**, **score**
 
 ### Validation
 - Pre-conditions: campaign brief exists and there is enough product context to identify a real customer problem
@@ -128,4 +117,4 @@ Handle missing files gracefully. Never error. Proceed standalone with a note.
 
 ## Next Step
 
-Script approved → run `/first-frame` to generate the canonical face image.
+Script approved → run **first-frame** to generate the canonical face image.
