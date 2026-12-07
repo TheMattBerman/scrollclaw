@@ -105,12 +105,12 @@ If the TTS doesn't include natural breath sounds between phrases, the lack of br
 
 | Format | Voice approach |
 |--------|---------------|
-| Talking Head Review | Direct voice, casual, matches creator's visual energy. Single clip = Sora built-in. Multi-clip = ElevenLabs S2S. |
+| Talking Head Review | Direct voice, casual, matches creator's visual energy. Single clip = native audio. Multi-clip = ElevenLabs S2S. |
 | POV Product Demo | Optional voiceover via ElevenLabs TTS, or captions only (no voice). Hands-only format. |
 | Wall of Text | No voice — text only |
 | Visual Transformation Story | Voiceover narration via ElevenLabs TTS, slightly more structured but still human |
 | Hybrid Transformation | Talking head bookends = S2S for consistency; slideshow section = TTS voiceover |
-| Podcast Clip | ElevenLabs S2S always — Sora can't produce broadcast mic quality. Describe audio as "clean, natural, close and present" not by gear names. |
+| Podcast Clip | ElevenLabs S2S always — the video model can't produce broadcast mic quality. Describe audio as "clean, natural, close and present" not by gear names. |
 
 ## Integration with the pipeline
 
@@ -118,7 +118,7 @@ If the TTS doesn't include natural breath sounds between phrases, the lack of br
 1. Write script (from persona research, in creator's voice register)
 2. Generate voice audio with matched voice model
 3. Add room tone and post-processing
-4. Generate video (first frame → Sora)
+4. Generate video (first frame → Kling)
 5. Sync audio to video in final assembly
 6. Fine-tune timing — the voice should feel like it's driving the video, not laid on top
 

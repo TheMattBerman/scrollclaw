@@ -40,8 +40,8 @@ Every creator profile must specify:
 - If cloned: reference source description
 - Room tone preset: which ambient layer matches this creator's primary environment
 
-### Sora character_id
-Once a character is registered with Sora 2, store the `character_id` here for reuse across all clips.
+### Identity anchor
+Identity is carried by the canonical first frame (and the Prompt Invariants below), not by a provider character registry. ScrollClaw 1.x stored a Sora `character_id`; Sora was shut down on 2026-09-24 and `--character-id` is no longer accepted.
 
 ## Creator profile template
 
@@ -84,8 +84,8 @@ Once a character is registered with Sora 2, store the `character_id` here for re
 - Clone source:
 - Room tone preset:
 
-## Sora
-- character_id:
+## Generation notes
+- canonical_frame:
 - created_at:
 - last_used:
 
@@ -102,7 +102,7 @@ Always include in every prompt for this creator:
 - Camera angle changes between segments, never duplicate framing
 
 ### Across a campaign
-- Same person always (character_id handles this)
+- Same person always (the canonical first frame handles this)
 - Wardrobe can change between clips (different day)
 - Environment can change between clips (different location)
 - Voice personality stays consistent
@@ -125,13 +125,12 @@ Before submitting any prompt, verify:
 - [ ] Wardrobe locked for this scene
 - [ ] Environment clutter specified
 - [ ] "Not model-pretty" or equivalent realism note included
-- [ ] character_id included if available
+- [ ] canonical first frame used as the i2v start image
 
 ## First-frame generation for creators
 
 When establishing a new creator, generate 3-5 still frames with Nano Banana 2 first. Pick the best one as the canonical reference. Use that reference for:
-1. Registering the Sora character_id
-2. All future i2v first frames (consistent starting point)
-3. Visual reference in the creator profile
+1. All future i2v first frames (consistent starting point; pass it with `--reference`)
+2. Visual reference in the creator profile
 
 This is more reliable than hoping text-to-video nails the creator's look on the first try.

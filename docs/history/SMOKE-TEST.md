@@ -1,9 +1,11 @@
+> Historical record from ScrollClaw 1.x (Sora era, March 2026). Kept for reference; `python3 evals/run.py` replaces it. Paths are anonymized.
+
 # SMOKE TEST REPORT — ScrollClaw Scripts
 **Date:** 2026-03-23  
-**Tester:** Jean Luc (subagent)  
+**Tester:** automated agent run  
 **Environment:** WSL2 / Ubuntu, ffmpeg 8.0.1, fal.ai & Replicate keys loaded
 
-See also: [`evals/baseline-vs-scrollclaw.md`](evals/baseline-vs-scrollclaw.md) for the behavior-shift eval against a generic assistant.
+See also: [`evals/manual/baseline-vs-scrollclaw.md`](../../evals/manual/baseline-vs-scrollclaw.md) for the behavior-shift eval against a generic assistant.
 
 ---
 
@@ -121,8 +123,8 @@ This entire block (lines 99-112) is dead code — the second loop (lines 113-138
 ### Command tested
 ```bash
 bash scripts/build-hook-demo.sh \
-  --hook ~/clawd/workspace/sora-ugc-test/campaigns/fitnessgm-hookdemo/clips/hook.mp4 \
-  --demo ~/clawd/workspace/sora-ugc-test/campaigns/fitnessgm-hookdemo/clips/demo.mp4 \
+  --hook workspace/campaigns/fitnessgm-hookdemo/clips/hook.mp4 \
+  --demo workspace/campaigns/fitnessgm-hookdemo/clips/demo.mp4 \
   --hook-text "test caption line one\nline two" \
   --output /tmp/test-hookdemo.mp4
 ```
@@ -177,8 +179,8 @@ The script uses `set -euo pipefail` but suppresses all ffmpeg stderr with `2>/de
 ### Command tested
 ```bash
 bash scripts/stitch-video.sh \
-  --clips ~/clawd/workspace/sora-ugc-test/campaigns/fitnessgm-full/clips/clip1-aroll.mp4 \
-           ~/clawd/workspace/sora-ugc-test/campaigns/fitnessgm-full/clips/clip4-aroll.mp4 \
+  --clips workspace/campaigns/fitnessgm-full/clips/clip1-aroll.mp4 \
+           workspace/campaigns/fitnessgm-full/clips/clip4-aroll.mp4 \
   --output /tmp/test-stitch.mp4
 ```
 

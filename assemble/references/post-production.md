@@ -44,7 +44,7 @@ ffmpeg -i input.mp4 -vf "noise=alls=4:allf=t+u" -c:a copy output.mp4
 
 ### 3. Skin imperfections
 
-AI skin is too smooth. Even with "realistic" prompts, Sora produces skin that looks retouched.
+AI skin is too smooth. Even with "realistic" prompts, the video model produces skin that looks retouched.
 
 **In prompts:** Include "visible pores, natural skin texture, minor imperfections" — not "beautiful skin" or "flawless complexion."
 
