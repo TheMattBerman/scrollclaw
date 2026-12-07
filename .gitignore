@@ -1,13 +1,19 @@
-# Test outputs
-test-output/*.mp4
+# Secrets
+.env
+.env.*
+!.env.example
+
+# User data (campaigns, brand research, creator likenesses)
+workspace/
+
+# Generated media and test output
+test-output/
 *.mp4
 *.wav
 *.mp3
+evals/.tmp/
 
 # System
 .DS_Store
 __pycache__/
 *.pyc
-
-# Temp
-/tmp/
