@@ -5,7 +5,6 @@
 
 set -euo pipefail
 
-SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 
 PASS="✅"
 FAIL="❌"
@@ -160,8 +159,6 @@ else
 fi
 
 # movflags faststart check
-MOOV_AT_START=$($FFPROBE -v trace "$VIDEO" 2>&1 | grep -c "type:'moov'" || true)
-# Heuristic: if moov atom appears early in the trace output, faststart is likely set
 info "Tip: ensure -movflags +faststart was used for web streaming"
 
 # ─────────────────────────────────────────────

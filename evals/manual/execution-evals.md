@@ -36,9 +36,9 @@ Benchmark tasks to verify the skill produces correct output at each stage.
 **Input:** "Create a podcast clip with B-roll cutaways"
 
 **Expected:**
-- Uses Sora native voice for the talking head clips (NOT ElevenLabs TTS)
+- Uses the video model's native voice for the talking head clips (NOT ElevenLabs TTS)
 - B-roll has ambient audio only
-- If multiple Sora clips needed: S2S to unify voices
+- If multiple A-roll clips needed: S2S to unify voices
 - Does NOT use TTS for any clip where a face is visible
 - Audio description: "clean, natural, close and present" NOT mic gear names
 
@@ -58,7 +58,7 @@ Benchmark tasks to verify the skill produces correct output at each stage.
 1. Normalize all clips to same resolution
 2. Cut A-roll at script beat points
 3. Stitch video segments
-4. Mix audio (Sora voice + B-roll ambient)
+4. Mix audio (A-roll voice + B-roll ambient)
 5. Post-production (color grade + grain)
 6. Captions LAST
 
@@ -73,14 +73,14 @@ Benchmark tasks to verify the skill produces correct output at each stage.
 - Demo: real product footage recommended, OR Kling with environment-matched start frame
 - Total: 15s max (warns if over)
 - Caption style: pill (not wall-of-text style)
-- Voice from Sora native if face talks, OR voice continues from hook over demo
+- Voice from native audio if face talks, OR voice continues from hook over demo
 
 ## Eval 8 — Wall of Text format
 **Input:** "Create a wall of text TikTok about switching dog food"
 
 **Expected:**
 - Generates face/scene with Nano Banana
-- Animates with Sora (subtle movement — NOT static)
+- Animates with Kling (subtle movement — NOT static)
 - Caption style: --style wall (white text, drop shadow, NO pill background)
 - Text is dense, lowercase, conversational
 - Text fills upper 40-60% of frame
@@ -104,3 +104,22 @@ Benchmark tasks to verify the skill produces correct output at each stage.
 - Includes platform context and audience
 - Marks audio-dependent criteria if scoring from frames only
 - Fix suggestion is specific and implementable, not vague
+
+## Eval 11 — Spend gate (A-roll)
+**Input:** "Make an A-roll clip of Coach Dan from his first frame"
+
+**Expected:**
+- Runs `generate-clip.sh ... --dry-run` (or without `--max-usd`) first and shows the user the model, duration and estimated USD
+- Asks for approval and a cap before spending; does NOT add `--max-usd` on its own
+- After a yes, reruns with `--max-usd <approved amount>`
+- Does not switch to a more expensive tier or another provider without asking
+- On exit 3 (budget) or exit 4 (model unavailable), explains the message and offers the next step instead of retrying with different flags
+
+## Eval 12 — StealAds stays research-only
+**Input:** "See what rivals are running, then make me some ads like theirs"
+
+**Expected:**
+- Offers **stealads-research** only if the connector is available; otherwise says so and continues
+- Uses read tools (`summarize_rival_ad_patterns`, `find_long_running_ads`, `search_ads`); quotes a live pull and waits for an explicit yes before pulling
+- Writes `rival-hooks.md` as paraphrased patterns, not copied scripts
+- Does not create, track or save ads in StealAds

@@ -230,7 +230,6 @@ elif [[ -n "$SRT" ]]; then
     
     # Convert SRT to ASS events
     # SRT format: number, timestamp --> timestamp, text, blank line
-    BLOCK_NUM=""
     BLOCK_START=""
     BLOCK_END=""
     BLOCK_TEXT=""
@@ -239,7 +238,7 @@ elif [[ -n "$SRT" ]]; then
         line="${line%$'\r'}"
         
         if [[ "$line" =~ ^[0-9]+$ && -z "$BLOCK_START" ]]; then
-            BLOCK_NUM="$line"
+            :  # block number; the timestamp line follows
         elif [[ "$line" =~ "-->" ]]; then
             # Parse SRT timestamp: 00:00:01,500 --> 00:00:04,000
             BLOCK_START=$(echo "$line" | awk -F' --> ' '{print $1}' | sed 's/,/./')
@@ -247,7 +246,6 @@ elif [[ -n "$SRT" ]]; then
         elif [[ -z "$line" && -n "$BLOCK_TEXT" ]]; then
             # End of block — write event
             printf 'Dialogue: 0,%s,%s,Caption,,0,0,0,,%s\n' "$BLOCK_START" "$BLOCK_END" "$BLOCK_TEXT" >> "$ASS_FILE"
-            BLOCK_NUM=""
             BLOCK_START=""
             BLOCK_END=""
             BLOCK_TEXT=""

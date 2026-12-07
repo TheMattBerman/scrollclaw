@@ -1488,7 +1488,7 @@ def build_parser() -> argparse.ArgumentParser:
     sub = ap.add_subparsers(dest="cmd")
 
     for step, secs in (("aroll", 8), ("broll", 5)):
-        p = sub.add_parser(step, help=f"Generate a {step} clip")
+        p = sub.add_parser(step, help={"aroll": "Generate an A-roll clip", "broll": "Generate a B-roll clip"}[step])
         add_paid_args(p, step)
         p.add_argument("--prompt-file")
         p.add_argument("--prompt")
