@@ -5,8 +5,6 @@
 
 set -euo pipefail
 
-SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 PASS="✅"
 FAIL="❌"
@@ -28,7 +26,7 @@ header(){ echo; echo "━━━ $1 ━━━"; }
 
 usage() {
   cat <<EOF
-Usage: $(basename "$0") <campaign-slug>
+Usage: $(basename "$0") [--workspace DIR] <campaign-slug>
 
 Pre-production checklist — validates everything needed before generation.
 
@@ -36,6 +34,8 @@ Arguments:
   campaign-slug   The campaign directory name under workspace/campaigns/
 
 Options:
+  --workspace DIR Workspace root (default: \$SCROLLCLAW_WORKSPACE, else ./workspace).
+                  Keep it outside the installed skill directory: reinstalls replace that directory.
   -h, --help      Show this help message
 
 Example:
@@ -48,21 +48,27 @@ EOF
 # Args
 # ─────────────────────────────────────────────
 
-if [[ "${1:-}" == "-h" ]] || [[ "${1:-}" == "--help" ]]; then
-  usage
-fi
+WORKSPACE="${SCROLLCLAW_WORKSPACE:-$PWD/workspace}"
+SLUG=""
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    -h|--help) usage ;;
+    --workspace) WORKSPACE="${2:-}"; shift 2 ;;
+    *) SLUG="$1"; shift ;;
+  esac
+done
 
-SLUG="${1:-}"
 if [[ -z "$SLUG" ]]; then
   echo "Error: campaign slug required"
-  echo "Usage: $(basename "$0") <campaign-slug>"
+  echo "Usage: $(basename "$0") [--workspace DIR] <campaign-slug>"
   exit 1
 fi
 
-CAMPAIGN_DIR="$REPO_ROOT/workspace/campaigns/$SLUG"
+CAMPAIGN_DIR="$WORKSPACE/campaigns/$SLUG"
 
 echo "🎬 ScrollClaw Pre-Flight Check"
 echo "   Campaign: $SLUG"
+echo "   Workspace: $WORKSPACE"
 echo "   Path: $CAMPAIGN_DIR"
 
 # ─────────────────────────────────────────────
@@ -77,8 +83,8 @@ else
   fail "Campaign directory not found: $CAMPAIGN_DIR"
   echo
   echo "Create it with:"
-  echo "  mkdir -p workspace/campaigns/$SLUG/{creators,scripts,frames,clips,scores}"
-  echo "  cp assets/campaign-brief-template.md workspace/campaigns/$SLUG/brief.md"
+  echo "  mkdir -p \"$CAMPAIGN_DIR\"/{creators,scripts,frames,clips,scores}"
+  echo "  cp \"\$SKILL_DIR/assets/campaign-brief-template.md\" \"$CAMPAIGN_DIR/brief.md\""
   exit 1
 fi
 
@@ -108,7 +114,7 @@ fi
 
 header "Brand Context"
 
-BRAND_DIR="$REPO_ROOT/workspace/brand"
+BRAND_DIR="$WORKSPACE/brand"
 BRAND_FILES=("voice-profile.md" "positioning.md" "audience.md")
 BRAND_FOUND=0
 
@@ -122,7 +128,7 @@ for bf in "${BRAND_FILES[@]}"; do
 done
 
 if [[ $BRAND_FOUND -eq 0 ]]; then
-  info "No brand files found. Run /brand-setup with your brand name + URL (recommended),"
+  info "No brand files found. Run the brand-setup stage with your brand name + URL (recommended),"
   info "or copy templates manually:"
   info "  mkdir -p workspace/brand"
   info "  cp assets/voice-profile-template.md workspace/brand/voice-profile.md"
@@ -144,10 +150,10 @@ if compgen -G "$CAMPAIGN_DIR/creators/creator-*.md" > /dev/null 2>&1; then
   done < <(find "$CAMPAIGN_DIR/creators" -name "creator-*.md" -type f 2>/dev/null)
 fi
 # Check global creators
-if compgen -G "$REPO_ROOT/workspace/creators/creator-*.md" > /dev/null 2>&1; then
+if compgen -G "$WORKSPACE/creators/creator-*.md" > /dev/null 2>&1; then
   while IFS= read -r f; do
     CREATOR_FILES+=("$f")
-  done < <(find "$REPO_ROOT/workspace/creators" -name "creator-*.md" -type f 2>/dev/null)
+  done < <(find "$WORKSPACE/creators" -name "creator-*.md" -type f 2>/dev/null)
 fi
 
 if [[ ${#CREATOR_FILES[@]} -gt 0 ]]; then
@@ -178,6 +184,11 @@ if compgen -G "$CAMPAIGN_DIR/frames/first-frame-*" > /dev/null 2>&1; then
     REF_IMAGES+=("$f")
   done < <(find "$CAMPAIGN_DIR/frames" -name "first-frame-*" -type f 2>/dev/null)
 fi
+if compgen -G "$CAMPAIGN_DIR/frames/*-frame1.*" > /dev/null 2>&1; then
+  while IFS= read -r f; do
+    REF_IMAGES+=("$f")
+  done < <(find "$CAMPAIGN_DIR/frames" -name "*-frame1.*" -type f 2>/dev/null)
+fi
 
 if [[ ${#REF_IMAGES[@]} -gt 0 ]]; then
   pass "Reference image(s) found:"
@@ -186,7 +197,7 @@ if [[ ${#REF_IMAGES[@]} -gt 0 ]]; then
   done
 else
   fail "No reference images found in frames/"
-  echo "     Expected: frames/*-reference.jpg or frames/first-frame-*"
+  echo "     Expected: frames/<creator>-frame1.png, frames/*-reference.jpg or frames/first-frame-*"
   echo "     ⚠️  NEVER generate random people — always use creator reference image"
 fi
 
@@ -211,7 +222,7 @@ fi
 
 if [[ ${#SCRIPT_FILES[@]} -gt 0 ]]; then
   pass "Script file(s) found:"
-  for f in "${SCRIPT_FILES[@]}"; do
+  for f in ${SCRIPT_FILES[@]+"${SCRIPT_FILES[@]}"}; do
     info "  $(basename "$f")"
     # Check for segment/scene markers
     if grep -qiE '(scene|segment|s[0-9]|clip [0-9])' "$f" 2>/dev/null; then
@@ -231,7 +242,7 @@ fi
 header "Caption Plan"
 
 HAS_CAPTION_PLAN=false
-for f in "${SCRIPT_FILES[@]}"; do
+for f in ${SCRIPT_FILES[@]+"${SCRIPT_FILES[@]}"}; do
   if grep -qiE '(caption|text overlay|on-screen text)' "$f" 2>/dev/null; then
     HAS_CAPTION_PLAN=true
     pass "Caption references found in $(basename "$f")"
@@ -260,7 +271,7 @@ fi
 header "Text Style"
 
 HAS_STYLE=false
-for f in "${SCRIPT_FILES[@]}"; do
+for f in ${SCRIPT_FILES[@]+"${SCRIPT_FILES[@]}"}; do
   if grep -qiE '(font|stroke|tiktok sans|fill.*(color|#))' "$f" 2>/dev/null; then
     HAS_STYLE=true
     pass "Text style parameters found in $(basename "$f")"

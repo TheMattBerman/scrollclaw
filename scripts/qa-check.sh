@@ -6,7 +6,6 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 PASS="✅"
 FAIL="❌"
@@ -80,21 +79,8 @@ OUTPUT_DIR="${OUTPUT_DIR:-$VIDEO_DIR/qa}"
 mkdir -p "$OUTPUT_DIR"
 
 # Find ffprobe
-FFPROBE=""
-for cmd in /usr/bin/ffprobe ffprobe; do
-  if command -v "$cmd" &>/dev/null; then
-    FFPROBE="$cmd"
-    break
-  fi
-done
-
-FFMPEG=""
-for cmd in /usr/bin/ffmpeg ffmpeg; do
-  if command -v "$cmd" &>/dev/null; then
-    FFMPEG="$cmd"
-    break
-  fi
-done
+FFPROBE="${FFPROBE:-$(command -v ffprobe || true)}"
+FFMPEG="${FFMPEG:-$(command -v ffmpeg || true)}"
 
 if [[ -z "$FFPROBE" ]] || [[ -z "$FFMPEG" ]]; then
   echo "Error: ffmpeg/ffprobe not found"

@@ -30,12 +30,8 @@ HOOK_DUR="4"
 DEMO_DUR="11"
 CAPTION_STYLE="tiktok"
 FONT_SIZE="48"
-FFMPEG="/usr/bin/ffmpeg"
-FFPROBE="/usr/bin/ffprobe"
-
-# Fall back to PATH ffmpeg if system one missing
-command -v "$FFMPEG" &>/dev/null || FFMPEG="ffmpeg"
-command -v "$FFPROBE" &>/dev/null || FFPROBE="ffprobe"
+FFMPEG="${FFMPEG:-$(command -v ffmpeg || true)}"
+FFPROBE="${FFPROBE:-$(command -v ffprobe || true)}"
 
 usage() {
     echo "Build a Hook + Demo UGC video (15s max)"
@@ -76,12 +72,34 @@ done
 [[ -z "$OUTPUT" ]] && { echo "Error: --output required"; usage; }
 [[ -f "$HOOK" ]] || { echo "Error: hook file not found: $HOOK"; exit 1; }
 [[ -f "$DEMO" ]] || { echo "Error: demo file not found: $DEMO"; exit 1; }
-command -v "$FFMPEG" &>/dev/null || { echo "Error: ffmpeg required"; exit 2; }
+[[ -n "$FFMPEG" && -n "$FFPROBE" ]] || { echo "Error: ffmpeg and ffprobe required"; exit 2; }
 
-TEMP_DIR=$(mktemp -d)
-trap "rm -rf $TEMP_DIR" EXIT
+TEMP_DIR=$(mktemp -d "${TMPDIR:-/tmp}/scrollclaw-hookdemo.XXXXXX")
+trap 'rm -rf "$TEMP_DIR"' EXIT
 
-TOTAL_DUR=$(echo "$HOOK_DUR + $DEMO_DUR" | bc)
+TOTAL_DUR=$(awk -v a="$HOOK_DUR" -v b="$DEMO_DUR" 'BEGIN { print a + b }')
+
+# normalize SRC DUR OUT: 720x1280@30, trimmed to DUR, always with a stereo audio track.
+# Silent sources (screen recordings, silent B-roll) get anullsrc so concat stays in sync.
+normalize() {
+    local src="$1" dur="$2" out="$3" has_audio
+    has_audio="$("$FFPROBE" -v quiet -select_streams a:0 -show_entries stream=codec_type -of csv=p=0 "$src" 2>/dev/null || true)"
+    local vdur
+    vdur="$("$FFPROBE" -v quiet -show_entries format=duration -of csv=p=0 "$src")"
+    vdur="$(awk -v a="$vdur" -v b="$dur" 'BEGIN { print (a < b) ? a : b }')"
+    local vf="scale=720:1280:force_original_aspect_ratio=decrease,pad=720:1280:(ow-iw)/2:(oh-ih)/2:black,fps=30"
+    if [[ -n "$has_audio" ]]; then
+        "$FFMPEG" -nostdin -v error -i "$src" \
+            -filter_complex "[0:v]${vf}[v];[0:a]aresample=44100,apad,atrim=0:${vdur},asetpts=PTS-STARTPTS[a]" \
+            -map "[v]" -map "[a]" -t "$vdur" -c:v libx264 -preset fast -crf 18 -pix_fmt yuv420p \
+            -c:a aac -b:a 128k -ar 44100 -ac 2 "$out" -y
+    else
+        "$FFMPEG" -nostdin -v error -i "$src" -f lavfi -i "anullsrc=channel_layout=stereo:sample_rate=44100" \
+            -filter_complex "[0:v]${vf}[v];[1:a]atrim=0:${vdur},asetpts=PTS-STARTPTS[a]" \
+            -map "[v]" -map "[a]" -t "$vdur" -c:v libx264 -preset fast -crf 18 -pix_fmt yuv420p \
+            -c:a aac -b:a 128k -ar 44100 -ac 2 "$out" -y
+    fi
+}
 echo "=== Hook + Demo Builder ==="
 echo "Hook: ${HOOK_DUR}s | Demo: ${DEMO_DUR}s | Total: ${TOTAL_DUR}s"
 echo "Caption style: $CAPTION_STYLE"
@@ -89,15 +107,11 @@ echo ""
 
 # Step 1: Trim and normalize hook
 echo "Processing hook..."
-$FFMPEG -i "$HOOK" -t "$HOOK_DUR" \
-    -vf "scale=720:1280:force_original_aspect_ratio=decrease,pad=720:1280:(ow-iw)/2:(oh-ih)/2:black" \
-    -r 30 -c:v libx264 -preset fast -crf 18 \
-    -c:a aac -b:a 128k -ar 44100 \
-    "$TEMP_DIR/hook-trimmed.mp4" -y 2>/dev/null
+normalize "$HOOK" "$HOOK_DUR" "$TEMP_DIR/hook-trimmed.mp4"
 
 # Step 2: Burn hook text onto hook clip
 # Normalize line breaks: accept both \n and \N
-LINES=$(echo "$HOOK_TEXT" | sed 's/\\[Nn]/\n/g')
+LINES=$(printf '%s\n' "$HOOK_TEXT" | awk '{ gsub(/\\[Nn]/, "\n"); print }')
 VF=""
 IDX=0
 while IFS= read -r line; do
@@ -123,10 +137,10 @@ while IFS= read -r line; do
 done <<< "$LINES"
 
 echo "Burning ${IDX} lines of hook text..."
-$FFMPEG -i "$TEMP_DIR/hook-trimmed.mp4" \
+"$FFMPEG" -nostdin -v error -i "$TEMP_DIR/hook-trimmed.mp4" \
     -vf "$VF" \
     -c:v libx264 -preset fast -crf 18 -c:a copy \
-    "$TEMP_DIR/hook-captioned.mp4" -y 2>/dev/null
+    "$TEMP_DIR/hook-captioned.mp4" -y || true
 
 if [[ ! -f "$TEMP_DIR/hook-captioned.mp4" ]]; then
     echo "Warning: text burn failed, using hook without captions"
@@ -135,11 +149,7 @@ fi
 
 # Step 3: Trim and normalize demo
 echo "Processing demo..."
-$FFMPEG -i "$DEMO" -t "$DEMO_DUR" \
-    -vf "scale=720:1280:force_original_aspect_ratio=decrease,pad=720:1280:(ow-iw)/2:(oh-ih)/2:black" \
-    -r 30 -c:v libx264 -preset fast -crf 18 \
-    -c:a aac -b:a 128k -ar 44100 \
-    "$TEMP_DIR/demo-trimmed.mp4" -y 2>/dev/null
+normalize "$DEMO" "$DEMO_DUR" "$TEMP_DIR/demo-trimmed.mp4"
 
 # Step 4: Concatenate hook + demo
 echo "Stitching hook → demo..."
@@ -148,17 +158,17 @@ file '$TEMP_DIR/hook-captioned.mp4'
 file '$TEMP_DIR/demo-trimmed.mp4'
 EOF
 
-$FFMPEG -f concat -safe 0 -i "$TEMP_DIR/concat.txt" -c copy "$OUTPUT" -y 2>/dev/null
+"$FFMPEG" -nostdin -v error -f concat -safe 0 -i "$TEMP_DIR/concat.txt" -c copy "$OUTPUT" -y
 
-FINAL_DUR=$($FFPROBE -v quiet -show_entries format=duration -of csv=p=0 "$OUTPUT")
+FINAL_DUR=$("$FFPROBE" -v quiet -show_entries format=duration -of csv=p=0 "$OUTPUT")
 echo ""
 echo "=== Done ==="
 echo "Output: $OUTPUT"
 echo "Duration: ${FINAL_DUR}s"
 echo "Size: $(du -h "$OUTPUT" | cut -f1)"
-echo "Resolution: $($FFPROBE -v quiet -select_streams v:0 -show_entries stream=width,height -of csv=p=0 "$OUTPUT")"
+echo "Resolution: $("$FFPROBE" -v quiet -select_streams v:0 -show_entries stream=width,height -of csv=p=0 "$OUTPUT")"
 
-if (( $(echo "$FINAL_DUR > 16" | bc -l) )); then
+if awk -v d="$FINAL_DUR" 'BEGIN { exit !(d > 16) }'; then
     echo ""
     echo "⚠️  WARNING: Video is over 15s. Trim hook or demo duration for optimal completion rates."
 fi

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-# post-production.sh — Sora UGC Realism Stack
+# post-production.sh — UGC Realism Stack
 # =============================================================================
 # Applies the full post-production realism pipeline to AI-generated video:
 #   - Color grade (reduced contrast, lifted shadows, fade, desaturation)
@@ -30,27 +30,27 @@
 #
 # EXAMPLES:
 #   bash post-production.sh --input raw.mp4 --output finished.mp4
-#   bash post-production.sh --input sora-clip.mp4 --output out.mp4 \
+#   bash post-production.sh --input aroll-clip.mp4 --output out.mp4 \
 #     --grain heavy --color-grade warm --4k-trick \
 #     --voice narration.mp3 --voice-vol 1.0 \
 #     --ambient room-tone.mp3 --ambient-vol 0.15 \
-#     --match-to kling-reference.mp4
+#     --match-to broll-reference.mp4
 #
-# CROSS-ENGINE COLOR MATCHING:
-#   Sora clips tend toward darker shadows (YLOW ~12).
-#   Kling clips tend toward lifted shadows (YLOW ~25+).
-#   Use --match-to <kling_clip.mp4> when processing Sora clips in a mixed
-#   sequence to align the tonal range before the sequence edit.
+# COLOR MATCHING (--match-to):
+#   A-roll, B-roll and real footage (screen recordings, phone clips) rarely share
+#   a tonal range: Kling Pro A-roll and Kling Standard B-roll differ, and real
+#   footage differs again. Use --match-to <reference.mp4> to align shadow floor
+#   and highlight ceiling to one reference clip before the sequence edit.
+#
+# ENV: FFMPEG / FFPROBE override the binaries (default: first on PATH).
 # =============================================================================
 
 set -euo pipefail
 
-FFMPEG=/usr/bin/ffmpeg
-FFPROBE=/usr/bin/ffprobe
-
-# Verify we're using the right ffmpeg (apt version with all filters)
-if [[ ! -x "$FFMPEG" ]]; then
-  echo "ERROR: $FFMPEG not found. Install with: sudo apt install ffmpeg"
+FFMPEG="${FFMPEG:-$(command -v ffmpeg || true)}"
+FFPROBE="${FFPROBE:-$(command -v ffprobe || true)}"
+if [[ -z "$FFMPEG" || -z "$FFPROBE" ]]; then
+  echo "ERROR: ffmpeg and ffprobe are required (macOS: brew install ffmpeg; Debian/Ubuntu: sudo apt install ffmpeg)"
   exit 1
 fi
 
@@ -104,9 +104,9 @@ TMPDIR_PP=$(mktemp -d "${TMPDIR:-/tmp}/post-production-XXXXXX")
 log() { echo "[post-production] $*"; }
 fflog() {
   if $VERBOSE; then
-    "$FFMPEG" "$@"
+    "$FFMPEG" -nostdin "$@"
   else
-    "$FFMPEG" "$@" 2>/dev/null
+    "$FFMPEG" -nostdin "$@" 2>/dev/null
   fi
 }
 
@@ -206,12 +206,8 @@ log "Grain filter: $GRAIN_FILTER (strength: $NOISE_STRENGTH)"
 # ─── Cross-Engine Color Matching ─────────────────────────────────────────────
 # Analyzes tonal range (shadow floor / highlight ceiling) of a reference clip
 # and applies colorlevels to make the target clip match that tonal profile.
-# 
-# Sora: YLOW ≈ 10-15 (deeper shadows)
-# Kling: YLOW ≈ 22-30 (lifted shadows, brighter overall)
-# 
-# When mixing engines, run Sora clips through --match-to <kling_clip> to align
-# shadow floor before stitching.
+# Run clips through --match-to <reference> to align the shadow floor before
+# stitching mixed sources (A-roll, B-roll, real footage).
 
 COLOR_MATCH_FILTER=""
 
@@ -219,7 +215,7 @@ if [[ -n "$MATCH_TO" ]]; then
   log "Analyzing reference clip for color matching: $MATCH_TO"
   
   # Get average stats from first 30 frames of reference
-  REF_STATS=$("$FFMPEG" -i "$MATCH_TO" \
+  REF_STATS=$("$FFMPEG" -nostdin -i "$MATCH_TO" \
     -vf "select='lte(n,30)',signalstats,metadata=mode=print" \
     -an -frames:v 30 -f null - 2>&1)
   
@@ -230,7 +226,7 @@ if [[ -n "$MATCH_TO" ]]; then
   log "Reference tonal range: shadows=$REF_YLOW  highlights=$REF_YHIGH"
   
   # Get stats from source clip
-  SRC_STATS=$("$FFMPEG" -i "$INPUT" \
+  SRC_STATS=$("$FFMPEG" -nostdin -i "$INPUT" \
     -vf "select='lte(n,30)',signalstats,metadata=mode=print" \
     -an -frames:v 30 -f null - 2>&1)
   
@@ -256,211 +252,108 @@ if [[ -n "$MATCH_TO" ]]; then
   # Apply as a colorlevels filter prepended to the grade
   COLOR_MATCH_FILTER="colorlevels=rimin=${CM_IMIN}:gimin=${CM_IMIN}:bimin=${CM_IMIN}:rimax=${CM_IMAX}:gimax=${CM_IMAX}:bimax=${CM_IMAX}:romin=${CM_OMIN}:gomin=${CM_OMIN}:bomin=${CM_OMIN}:romax=${CM_OMAX}:gomax=${CM_OMAX}:bomax=${CM_OMAX},"
   
-  log "Color match filter applied: Sora→Kling tonal alignment"
+  log "Color match filter applied: tonal alignment to reference"
 fi
 
 # ─── Build Video Filter Chain ─────────────────────────────────────────────────
-
 # Standard (no 4K trick): fps → color match → grade → grain
 # 4K trick: fps → 4K upscale → grain at 4K → downscale to target → color match → grade
+# Everything runs through one -filter_complex with argv arrays (no eval).
 
-build_standard_vfilter() {
-  echo "fps=fps=${FPS},${COLOR_MATCH_FILTER}${GRADE_FILTER},${GRAIN_FILTER}"
-}
-
-# ─── Encode Common Params ─────────────────────────────────────────────────────
 ENCODE_PARAMS=(-c:v libx264 -preset fast -crf 18 -pix_fmt yuv420p)
 
 # ─── Audio Mixing ─────────────────────────────────────────────────────────────
-# Constructs ffmpeg input args and filter_complex for audio mixing
 # Modes:
-#   - No audio flags: pass through original audio (or no audio if none)
+#   - No audio flags: pass through original audio (if any)
 #   - --voice only: replace original audio with voice at specified volume
 #   - --ambient only: mix ambient under original audio
 #   - --voice + --ambient: replace original audio with voice, mix in ambient
-#   - Neither: pass through original audio
+#
+# build_audio ORIG_IDX NEXT_IDX sets AUDIO_INPUTS (extra -i args), AUDIO_FILTER
+# (filter_complex fragment, may be empty) and AUDIO_MAP (map + codec args).
+build_audio() {
+  local orig_idx="$1"
+  local next_idx="$2"
+  local voice_idx="" ambient_idx=""
+  AUDIO_INPUTS=()
+  AUDIO_FILTER=""
+  AUDIO_MAP=()
 
-build_audio_mix() {
-  local input_file="$1"
-  local input_has_audio="$2"
-  
-  # Returns: extra_inputs, filter_complex, map_audio
-  # Exported as globals: EXTRA_INPUTS, FILTER_COMPLEX, MAP_AUDIO
-  
-  EXTRA_INPUTS=()
-  FILTER_COMPLEX=""
-  MAP_AUDIO=()
-  
   if [[ -z "$VOICE" && -z "$AMBIENT" ]]; then
-    # Pass through original audio
-    if [[ -n "$input_has_audio" ]]; then
-      MAP_AUDIO=(-map 0:a -c:a aac -b:a 192k)
+    if [[ -n "$INPUT_HAS_AUDIO" ]]; then
+      AUDIO_MAP=(-map "${orig_idx}:a:0" -c:a aac -b:a 192k)
     fi
-    return
+    return 0
   fi
-  
-  local n_inputs=1  # input[0] is the video
-  
   if [[ -n "$VOICE" ]]; then
-    EXTRA_INPUTS+=(-i "$VOICE")
-    local voice_idx=$n_inputs
-    ((n_inputs++))
+    AUDIO_INPUTS+=(-i "$VOICE")
+    voice_idx="$next_idx"
+    next_idx=$((next_idx + 1))
   fi
-  
   if [[ -n "$AMBIENT" ]]; then
-    EXTRA_INPUTS+=(-i "$AMBIENT")
-    local ambient_idx=$n_inputs
-    ((n_inputs++))
+    AUDIO_INPUTS+=(-i "$AMBIENT")
+    ambient_idx="$next_idx"
+    next_idx=$((next_idx + 1))
   fi
-  
-  # Build filter_complex
   if [[ -n "$VOICE" && -n "$AMBIENT" ]]; then
-    # Mix voice + ambient together
-    FILTER_COMPLEX="-filter_complex [${voice_idx}:a]volume=${VOICE_VOL}[v];[${ambient_idx}:a]volume=${AMBIENT_VOL}[a];[v][a]amix=inputs=2:duration=shortest[out]"
-    MAP_AUDIO=(-map "[out]" -c:a aac -b:a 192k)
+    AUDIO_FILTER="[${voice_idx}:a]volume=${VOICE_VOL}[vo];[${ambient_idx}:a]volume=${AMBIENT_VOL}[am];[vo][am]amix=inputs=2:duration=shortest[aout]"
   elif [[ -n "$VOICE" ]]; then
-    # Voice only
-    FILTER_COMPLEX="-filter_complex [${voice_idx}:a]volume=${VOICE_VOL}[out]"
-    MAP_AUDIO=(-map "[out]" -c:a aac -b:a 192k)
-  elif [[ -n "$AMBIENT" ]]; then
-    # Ambient mixed under original audio (if any)
-    if [[ -n "$input_has_audio" ]]; then
-      FILTER_COMPLEX="-filter_complex [0:a]volume=1.0[orig];[${ambient_idx}:a]volume=${AMBIENT_VOL}[amb];[orig][amb]amix=inputs=2:duration=shortest[out]"
-    else
-      FILTER_COMPLEX="-filter_complex [${ambient_idx}:a]volume=${AMBIENT_VOL}[out]"
-    fi
-    MAP_AUDIO=(-map "[out]" -c:a aac -b:a 192k)
+    AUDIO_FILTER="[${voice_idx}:a]volume=${VOICE_VOL}[aout]"
+  elif [[ -n "$INPUT_HAS_AUDIO" ]]; then
+    AUDIO_FILTER="[${orig_idx}:a]volume=1.0[orig];[${ambient_idx}:a]volume=${AMBIENT_VOL}[am];[orig][am]amix=inputs=2:duration=shortest[aout]"
+  else
+    AUDIO_FILTER="[${ambient_idx}:a]volume=${AMBIENT_VOL}[aout]"
   fi
+  AUDIO_MAP=(-map "[aout]" -c:a aac -b:a 192k)
+}
+
+# run_final VIDEO_SOURCE ORIG_IDX VIDEO_FILTER [extra -i args...]
+run_final() {
+  local video_src="$1" orig_idx="$2" vfilter="$3"
+  shift 3
+  local base_inputs=(-i "$video_src")
+  local next_idx=1
+  if [[ "$orig_idx" != "0" ]]; then
+    base_inputs+=(-i "$INPUT")
+    next_idx=2
+  fi
+  build_audio "$orig_idx" "$next_idx"
+  local fc="[0:v]${vfilter}[vout]"
+  [[ -n "$AUDIO_FILTER" ]] && fc="${fc};${AUDIO_FILTER}"
+  fflog -y "${base_inputs[@]}" ${AUDIO_INPUTS[@]+"${AUDIO_INPUTS[@]}"} \
+    -filter_complex "$fc" \
+    -map "[vout]" ${AUDIO_MAP[@]+"${AUDIO_MAP[@]}"} \
+    "${ENCODE_PARAMS[@]}" \
+    "$OUTPUT"
 }
 
 # ─── Main Processing ──────────────────────────────────────────────────────────
+mkdir -p "$OUTDIR"
 
 if $FOUR_K_TRICK; then
   log "Running 4K grain-baking trick..."
   log "  Step 1: FPS standardization + 4K upscale (video only)"
-  
   TMP_4K="${TMPDIR_PP}/upscaled_4k.mp4"
   TMP_4K_GRAIN="${TMPDIR_PP}/upscaled_4k_grain.mp4"
-  
+
   # Step 1: Standardize FPS + upscale to 4K (lanczos for quality)
-  # Video-only — audio is preserved from original input in step 3
   fflog -y -i "$INPUT" \
     -vf "fps=fps=${FPS},scale=${SCALE_4K}:flags=lanczos" \
-    "${ENCODE_PARAMS[@]}" \
-    -an "$TMP_4K"
-  
-  log "  Step 2: Add grain at 4K resolution (video only)"
-  
-  # Step 2: Add grain at full 4K resolution
-  # At 4K, the grain gets embedded into the pixel data at full detail.
-  # When we later downscale, the grain becomes part of the image texture
-  # rather than sitting on top as a filter artifact.
-  fflog -y -i "$TMP_4K" \
-    -vf "${GRAIN_FILTER}" \
-    "${ENCODE_PARAMS[@]}" \
-    -an "$TMP_4K_GRAIN"
-  
-  log "  Step 3: Downscale to ${TARGET_RES} + apply color grade + mix audio"
-  
-  # Step 3: Downscale to target resolution + color grade + audio
-  # Video comes from TMP_4K_GRAIN (video only).
-  # Audio comes from original INPUT (if no voice/ambient flags) or from voice/ambient files.
-  # We always pass original INPUT as input[1] to source audio from it.
-  
-  SCALE_DOWN_FILTER="scale=${TARGET_RES}:flags=lanczos,${COLOR_MATCH_FILTER}${GRADE_FILTER}"
-  
-  # Build audio mix — original input is now input[1] (index 1), not 0
-  # VOICE/AMBIENT inputs follow as 2, 3...
-  AUDIO_INPUTS=()
-  FILTER_COMPLEX_4K=""
-  MAP_AUDIO_4K=()
-  
-  # Always add original input for audio sourcing
-  AUDIO_INPUTS+=(-i "$INPUT")
-  local_orig_idx=1  # 0=TMP_4K_GRAIN, 1=INPUT
-  
-  if [[ -z "$VOICE" && -z "$AMBIENT" ]]; then
-    # Just pass through original audio
-    if [[ -n "$INPUT_HAS_AUDIO" ]]; then
-      MAP_AUDIO_4K=(-map "${local_orig_idx}:a" -c:a aac -b:a 192k)
-    fi
-  else
-    # Build audio mix with original input at index 1
-    local n_audio=2  # 0=grain_video, 1=orig_input
-    
-    if [[ -n "$VOICE" ]]; then
-      AUDIO_INPUTS+=(-i "$VOICE")
-      voice_idx4k=$n_audio
-      ((n_audio++))
-    fi
-    if [[ -n "$AMBIENT" ]]; then
-      AUDIO_INPUTS+=(-i "$AMBIENT")
-      ambient_idx4k=$n_audio
-      ((n_audio++))
-    fi
-    
-    if [[ -n "$VOICE" && -n "$AMBIENT" ]]; then
-      FILTER_COMPLEX_4K="-filter_complex [${voice_idx4k}:a]volume=${VOICE_VOL}[v];[${ambient_idx4k}:a]volume=${AMBIENT_VOL}[a];[v][a]amix=inputs=2:duration=shortest[out]"
-      MAP_AUDIO_4K=(-map "[out]" -c:a aac -b:a 192k)
-    elif [[ -n "$VOICE" ]]; then
-      FILTER_COMPLEX_4K="-filter_complex [${voice_idx4k}:a]volume=${VOICE_VOL}[out]"
-      MAP_AUDIO_4K=(-map "[out]" -c:a aac -b:a 192k)
-    elif [[ -n "$AMBIENT" ]]; then
-      if [[ -n "$INPUT_HAS_AUDIO" ]]; then
-        FILTER_COMPLEX_4K="-filter_complex [${local_orig_idx}:a]volume=1.0[orig];[${ambient_idx4k}:a]volume=${AMBIENT_VOL}[amb];[orig][amb]amix=inputs=2:duration=shortest[out]"
-      else
-        FILTER_COMPLEX_4K="-filter_complex [${ambient_idx4k}:a]volume=${AMBIENT_VOL}[out]"
-      fi
-      MAP_AUDIO_4K=(-map "[out]" -c:a aac -b:a 192k)
-    fi
-  fi
-  
-  # Run the final encode
-  if [[ -n "$FILTER_COMPLEX_4K" ]]; then
-    eval "$FFMPEG" -y -i \""$TMP_4K_GRAIN"\" "${AUDIO_INPUTS[@]@Q}" \
-      $FILTER_COMPLEX_4K \
-      -vf \""$SCALE_DOWN_FILTER"\" \
-      -map 0:v \
-      "${MAP_AUDIO_4K[@]@Q}" \
-      "${ENCODE_PARAMS[@]@Q}" \
-      \""$OUTPUT"\" \
-      $(if $VERBOSE; then echo ""; else echo "2>/dev/null"; fi)
-  else
-    fflog -y -i "$TMP_4K_GRAIN" \
-      "${AUDIO_INPUTS[@]}" \
-      -vf "$SCALE_DOWN_FILTER" \
-      -map 0:v \
-      "${MAP_AUDIO_4K[@]}" \
-      "${ENCODE_PARAMS[@]}" \
-      "$OUTPUT"
-  fi
+    "${ENCODE_PARAMS[@]}" -an "$TMP_4K"
 
+  # Step 2: Add grain at full 4K resolution. When we later downscale, the grain
+  # becomes part of the image texture rather than sitting on top as a filter artifact.
+  log "  Step 2: Add grain at 4K resolution (video only)"
+  fflog -y -i "$TMP_4K" -vf "${GRAIN_FILTER}" "${ENCODE_PARAMS[@]}" -an "$TMP_4K_GRAIN"
+
+  # Step 3: Downscale + color grade; audio from the original input (index 1) or voice/ambient.
+  log "  Step 3: Downscale to ${TARGET_RES} + apply color grade + mix audio"
+  run_final "$TMP_4K_GRAIN" 1 "scale=${TARGET_RES}:flags=lanczos,${COLOR_MATCH_FILTER}${GRADE_FILTER}"
 else
   log "Running standard realism stack (no 4K trick)..."
-  
-  VFILTER=$(build_standard_vfilter)
+  VFILTER="fps=fps=${FPS},${COLOR_MATCH_FILTER}${GRADE_FILTER},${GRAIN_FILTER}"
   log "Video filter chain: $VFILTER"
-  
-  build_audio_mix "$INPUT" "$INPUT_HAS_AUDIO"
-  
-  if [[ -n "$FILTER_COMPLEX" ]]; then
-    eval "$FFMPEG" -y -i \""$INPUT"\" "${EXTRA_INPUTS[@]@Q}" \
-      $FILTER_COMPLEX \
-      -vf \""$VFILTER"\" \
-      -map 0:v \
-      "${MAP_AUDIO[@]@Q}" \
-      "${ENCODE_PARAMS[@]@Q}" \
-      \""$OUTPUT"\" \
-      $(if $VERBOSE; then echo ""; else echo "2>/dev/null"; fi)
-  else
-    fflog -y -i "$INPUT" \
-      "${EXTRA_INPUTS[@]}" \
-      -vf "$VFILTER" \
-      -map 0:v \
-      "${MAP_AUDIO[@]}" \
-      "${ENCODE_PARAMS[@]}" \
-      "$OUTPUT"
-  fi
+  run_final "$INPUT" 0 "$VFILTER"
 fi
 
 # ─── Done ─────────────────────────────────────────────────────────────────────
