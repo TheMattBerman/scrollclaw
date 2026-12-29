@@ -1,6 +1,6 @@
 ---
 name: scrollclaw-first-frame
-description: "ScrollClaw first-frame stage: generate the canonical first frame with Nano Banana 2.1 (Nano Banana Pro with --tier premium). Composition, character, environment and color are locked here before animation. Use when the user says 'first frame', 'generate frame', 'nano banana', 'ugc frame' or 'make a face image'. Shows a cost estimate and waits for approval before spending."
+description: "ScrollClaw first-frame stage: generate the canonical first frame with Nano Banana 3 (Nano Banana Pro with --tier premium). Composition, character, environment and color are locked here before animation. Use when the user says 'first frame', 'generate frame', 'nano banana', 'ugc frame' or 'make a face image'. Shows a cost estimate and waits for approval before spending."
 ---
 
 # First Frame
@@ -27,7 +27,7 @@ Include "no text, no words, no letters, no writing" in negative prompt to preven
 
 ## Generation
 
-Models (from `$SKILL_DIR/models.json`): `--tier standard` (default) is `google/nano-banana-2.1` at 2K; `--tier premium` is `google/nano-banana-pro`. Replicate doesn't publish Nano Banana prices, so the estimate says "unknown" and `--max-usd` is the hard cap per image (fal lists 2.1 at about $0.04-0.06; a $0.10 cap is a sensible ask). There is no automatic fallback model.
+Auto uses Nano Banana 3 at 2K. Use the approved face as the first reference and the product photo as the second. Say which features each controls. Check the face, label and grip before animating. Keep the same references across takes. `--tier standard` selects 2.1 and `--tier premium` selects Pro. Check Replicate pricing before approval. An unknown estimate reserves the cap in the ledger.
 
 ```bash
 # 1. Estimate (exits 3, nothing sent)

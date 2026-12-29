@@ -1,10 +1,12 @@
 # Changelog
 
-## Unreleased
+## 2.1.0 — 2026-12-29
 
 ### Added
 
-- **Omni 1.2 (opt-in A-roll).** `--model omni-1.2` (or the full id `google/gemini-omni-flash/v1.2/image-to-video`) runs Google's Gemini Omni 1.2 Flash on fal: image-to-video, 3-15s, native audio, 360p-4k, 9:16 or 16:9. Priced per second by resolution in `models.json` ($0.0819/s at 720p, checked 2026-12-07), gated by `--max-usd`, and probed for availability (free schema GET, exit 4) before every run. Not a tier default.
+- Auto selects Nano Banana 3 for frames, Muse Video 2 for speech and Gemini Omni 1.2 Flash for demos and cutaways. Kling 4.5 Preview covers longer takes and backup duty. Explicit standard and premium tiers retain the 2.0 models.
+- Added shot selection to estimates, clips and batches. B-roll strips native audio by default.
+- One optional backup after a rejected submission. Ambiguous submissions count against budget and never retry automatically.
 - `models.json` entries can carry `aliases` (short `--model` names); `validate-registry` rejects duplicate or colliding aliases.
 
 ## 2.0.0 — 2026-12-07

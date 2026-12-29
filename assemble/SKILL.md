@@ -53,7 +53,7 @@ The default model is `eleven_multilingual_sts_v2` (`--model eleven_english_sts_v
 
 ### Multi-Clip Stitching
 
-For longer UGC, either use a longer single take (`--tier premium`, Kling 4.0, up to 30s) or stitch clips:
+For longer UGC, either use a longer single take (Muse Video 2, up to 30s) or stitch clips:
 
 **Last-frame stitching (tested, works well):**
 1. Extract last frame: `ffmpeg -sseof -0.1 -i clip1.mp4 -frames:v 1 last-frame.png`

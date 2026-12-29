@@ -10,9 +10,9 @@ AI video defaults to cinematic. Sweeping drone shots. Perfect lighting. Orchestr
 
 **Anti-polish is the product.** Every decision optimizes for "could a real person have shot this on their phone." Impressive is the enemy.
 
-**Creators are persistent.** AI creators have locked identities — same face, same hair, same build across every clip. First-frame consistency: generate one canonical face with Nano Banana, feed it to every Kling i2v generation. Read `references/creator-system.md`.
+**Creators are persistent.** AI creators have locked identities — same face, same hair, same build across every clip. First-frame consistency: generate one canonical face with Nano Banana, feed it to every image-to-video generation. Read `references/creator-system.md`.
 
-**First frame controls everything.** Generate frame 1 with Nano Banana (composition, character, environment, color locked), then animate with Kling i2v. Text-to-video is the fallback.
+**First frame controls everything.** Generate frame 1 with Nano Banana (composition, character, environment, color locked), then animate with image-to-video. Text-to-video is the fallback.
 
 **Save first, watch later.** Replicate URLs are ephemeral. Every output gets downloaded immediately.
 
@@ -47,8 +47,8 @@ Read `references/format-library.md` for shot-by-shot blueprints. Read `reference
 | 3. Creator profiles | **persona** | Lock identity in `workspace/campaigns/<slug>/creators/` or `workspace/creators/` |
 | 4. Format + Script | **persona** | Choose format, write script with visual beats |
 | 5. First frame | **first-frame** | Nano Banana 2 → canonical face image |
-| 6. Animate (A-roll) | **animate** | Kling i2v → talking head clips (`--tier premium` = Kling 4.0) |
-| 7. B-roll | **b-roll** | Kling 3 → environment/product shots |
+| 6. Animate (A-roll) | **animate** | image-to-video → talking head clips (`--tier premium` = Kling 4.0) |
+| 7. B-roll | **b-roll** | Omni 1.2 → environment/product shots |
 | 8. Stitch + Audio | **assemble** | Multi-clip stitching, ElevenLabs S2S voice |
 | 9. Post-production | **assemble** | Color grade, grain, frame rate, phone test |
 | 10. Captions | **assemble** | Native-style caption overlays (LAST step) |
@@ -138,7 +138,7 @@ These mistakes have been made in real sessions. Every one of them wasted time an
 The creator system exists to lock visual identity. Every first frame must be generated from the creator's canonical reference image using i2v. Generating 7 random people instead of using Jess's locked reference was the biggest waste in session 2.
 
 **Wrong:** text-to-image → random person → animate
-**Right:** reference image → Nano Banana → first frame → Kling i2v
+**Right:** reference image → Nano Banana → first frame → image-to-video
 
 ### Never use text-to-video for established creators — always i2v
 

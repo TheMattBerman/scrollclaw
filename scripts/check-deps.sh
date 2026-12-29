@@ -74,13 +74,13 @@ FFPROBE="${FFPROBE:-$(command -v ffprobe || true)}"
 if [ -n "$FFMPEG" ]; then
   pass "ffmpeg: $FFMPEG"
   FILTERS="$("$FFMPEG" -hide_banner -filters 2>/dev/null || true)"
-  if printf '%s\n' "$FILTERS" | grep -qE '^ *[^ ]+ +drawtext '; then
+  if grep -qE '^ *[^ ]+ +drawtext ' <<< "$FILTERS"; then
     pass "ffmpeg has drawtext (libfreetype)"
   else
     fail "ffmpeg is missing the drawtext filter (needs libfreetype)"
     info "macOS: brew install ffmpeg   Debian/Ubuntu: sudo apt install ffmpeg"
   fi
-  if printf '%s\n' "$FILTERS" | grep -qE '^ *[^ ]+ +ass '; then
+  if grep -qE '^ *[^ ]+ +ass ' <<< "$FILTERS"; then
     pass "ffmpeg has ass (libass) for burned-in captions"
   else
     fail "ffmpeg is missing the ass filter (needs libass)"

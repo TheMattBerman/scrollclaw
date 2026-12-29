@@ -1,13 +1,13 @@
 ---
 name: scrollclaw-broll
-description: "ScrollClaw b-roll stage: environment, product and hands shots with Kling 3 (visual-only, audio off by default), matched to the A-roll environment and cut under continuous voice. Use when the user says 'b-roll', 'environment shot', 'product shot' or 'cutaway'. Shows a cost estimate and waits for approval before spending."
+description: "ScrollClaw b-roll stage: environment, product and hands shots with Omni 1.2 (visual-only, audio off by default), matched to the A-roll environment and cut under continuous voice. Use when the user says 'b-roll', 'environment shot', 'product shot' or 'cutaway'. Shows a cost estimate and waits for approval before spending."
 ---
 
-# B-Roll (Kling 3)
+# B-Roll
 
-Kling 3 generates B-roll: environment shots, product close-ups, lifestyle moments. These are visual-only clips that play under the continuous voice track. Voice never cuts. B-roll swaps visuals only.
+Omni 1.2 generates B-roll: environment shots, product close-ups, lifestyle moments. These are visual-only clips that play under the continuous voice track. Voice never cuts. B-roll swaps visuals only.
 
-**Models (from `$SKILL_DIR/models.json`):** `--tier standard` (default) is Kling 3 Standard (`fal-ai/kling-video/v3/standard/image-to-video`, text-to-video without `--image`), about $0.084/s with audio off. `--tier premium` is Kling 3 Pro. Audio is **off by default** because B-roll plays under the voice; `--with-audio` opts in and costs about 50% more.
+**Models.** Auto starts with Omni 1.2 for image-based cutaways and uses Kling 4.5 Preview for longer shots. FFmpeg removes native audio unless you pass `--with-audio`. Text-only shots retain standard Kling. Use `--shot demo` for a product demonstration.
 
 ## Prerequisites
 
@@ -16,7 +16,7 @@ Kling 3 generates B-roll: environment shots, product close-ups, lifestyle moment
 
 ## Environment Matching
 
-Extract a frame from the A-roll and use it as Kling's start image. This ensures B-roll looks like the same room — same floor, same lighting, same vibe. See `$SKILL_DIR/assemble/references/orchestrator.md`.
+Extract a frame from the A-roll and use it as the start image. This ensures B-roll looks like the same room — same floor, same lighting, same vibe. See `$SKILL_DIR/assemble/references/orchestrator.md`.
 
 Generate **context-specific first frames** per scene. Don't use the podcast frame (headphones) for gym B-roll.
 
@@ -28,10 +28,10 @@ Example: If Sarah says "she finishes the whole bowl" → cut to dog finishing th
 
 ## Generation
 
-**USE `"$SKILL_DIR/scripts/generate-broll.sh"`. Do NOT construct Kling API calls manually.** Estimate first, then run with the approved `--max-usd`:
+**USE `"$SKILL_DIR/scripts/generate-broll.sh"`. Do NOT construct provider API calls manually.** Estimate first, then run with the approved `--max-usd`:
 
 ```bash
-# 1. Estimate ($0, exits 3): 5s environment-matched B-roll, standard tier
+# 1. Estimate ($0, exits 3): 5s environment-matched B-roll, auto tier
 bash "$SKILL_DIR/scripts/generate-broll.sh" \
   --image workspace/campaigns/<slug>/frames/environment-frame.png \
   --prompt-file workspace/campaigns/<slug>/broll-prompt.txt \
@@ -39,10 +39,10 @@ bash "$SKILL_DIR/scripts/generate-broll.sh" \
   --log-file workspace/campaigns/<slug>/output-log.md \
   --label b-roll-01 \
   --seconds 5
-# -> {"model": "fal-ai/kling-video/v3/standard/image-to-video", "usd_estimate": 0.42, ...}
+# -> {"model": "google/gemini-omni-flash/v1.2/image-to-video", "usd_estimate": 0.4095, ...}
 
 # 2. After the user approves
-bash "$SKILL_DIR/scripts/generate-broll.sh" ... --max-usd 0.42
+bash "$SKILL_DIR/scripts/generate-broll.sh" ... --max-usd 0.41
 
 # Faceless B-roll (no start frame): drop --image
 bash "$SKILL_DIR/scripts/generate-broll.sh" \
@@ -58,7 +58,7 @@ Read `$SKILL_DIR/b-roll/references/kling-api.md` for Kling 3 endpoint details, f
 
 ## Key Findings
 
-- Kling generates B-roll in about 100s. Use Kling for ALL B-roll.
+- Keep each cutaway to one action. Match the direction of the light and the hand holding the product.
 - The same character face image feeds A-roll and B-roll for identity consistency
 - **AI cannot generate realistic app screens or UI text.** For product/app demos: use real screenshots or screen recordings.
 - The orchestrator doc (`$SKILL_DIR/assemble/references/orchestrator.md`) has the full A/B-roll split methodology
@@ -68,7 +68,7 @@ Read `$SKILL_DIR/b-roll/references/kling-api.md` for Kling 3 endpoint details, f
 ### Reads
 | File | Purpose |
 |------|---------|
-| `workspace/campaigns/<slug>/frames/environment-frame.png` | Environment-matched start frame for Kling i2v |
+| `workspace/campaigns/<slug>/frames/environment-frame.png` | Environment-matched start frame for animation |
 | `workspace/campaigns/<slug>/clips/a-roll-*.mp4` | Source clips to extract environment frames from |
 | `workspace/campaigns/<slug>/scripts/<format>-script.md` | B-roll segments and visual cues |
 
@@ -100,7 +100,7 @@ Read `$SKILL_DIR/b-roll/references/kling-api.md` for Kling 3 endpoint details, f
 ### Output
 - Produces: one visual-only B-roll clip per segment plus append-only generation logs
 - Format: MP4 files in `workspace/campaigns/<slug>/clips/` and rows in `output-log.md`
-- Default behavior: estimate, get approval, then use Kling (audio off) with an environment-matched start frame; for app demos, use real screenshots or recordings instead of AI UI generation
+- Default behavior: estimate, get approval, then generate a silent cutaway with an environment-matched start frame; for app demos, use real screenshots or recordings instead of AI UI generation
 - Downstream use: **assemble**
 
 ### Validation

@@ -2,7 +2,8 @@
 # generate-clip.sh — A-roll clip (talking head, native lip-synced audio).
 #
 # Thin wrapper around scripts/scrollclaw_gen.py aroll. Models come from models.json:
-#   --tier standard (default)  fal-ai/kling-video/v3/pro/image-to-video
+#   --tier auto (default)      Select by shot and duration. --allow-fallback permits one backup.
+#   --tier standard (legacy)  fal-ai/kling-video/v3/pro/image-to-video
 #   --tier premium             kling/v4/image-to-video (checked for availability first, exits 4 if not live)
 #   --model omni-1.2           google/gemini-omni-flash/v1.2/image-to-video (opt-in; also probed first)
 #
@@ -10,7 +11,7 @@
 #
 # Usage:
 #   bash generate-clip.sh --image frames/frame1.png --prompt-file motion.txt --output clip.mp4 --seconds 8
-#        # -> prints {"usd_estimate": 1.344, ...} and exits 3
+#        # -> prints {"usd_estimate": 0.64, ...} and exits 3
 #   bash generate-clip.sh --image frames/frame1.png --prompt-file motion.txt --output clip.mp4 --seconds 8 --max-usd 1.50
 #   bash generate-clip.sh ... --dry-run            # show the request payload, $0
 #

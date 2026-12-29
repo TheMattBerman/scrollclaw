@@ -122,7 +122,7 @@ class Base(unittest.TestCase):
         return proc, scenario
 
     def aroll_args(self, *extra, output: str = "out/clip.mp4") -> list:
-        return ["aroll", "--image", FRAME, "--prompt-file", MOTION, "--seconds", "8", "--output", output, *extra]
+        return ["aroll", "--tier", "standard", "--image", FRAME, "--prompt-file", MOTION, "--seconds", "8", "--output", output, *extra]
 
     def body(self, req) -> dict:
         return req["json"] or {}
@@ -317,6 +317,21 @@ class TierTests(Base):
         payload = json.loads("\n".join(lines[1:]))
         return est, payload
 
+    def test_auto_routes(self):
+        for step, flags, expected in [
+            ("aroll", [], "meta/muse-video-2"),
+            ("aroll", ["--shot", "demo"], "google/gemini-omni-flash"),
+            ("aroll", ["--seconds", "25"], "meta/muse-video-2"),
+            ("aroll", ["--seconds", "40"], "kling/v4.5-preview"),
+            ("broll", [], "google/gemini-omni-flash"),
+        ]:
+            est, body = self.dry([step, "--image", FRAME, "--prompt-file", MOTION, "--output", "x.mp4", *flags])
+            self.assertTrue(est["model"].startswith(expected))
+            self.assertEqual(est["tier"], "auto")
+            self.assertIsInstance(body["payload"]["duration"], int)
+            proc, _ = self.gen(["estimate", "--step", step, "--field", "model", *flags])
+            self.assertEqual(proc.stdout.strip(), est["model"])
+
     def test_aroll_standard_and_premium(self):
         est, payload = self.dry(self.aroll_args())
         self.assertEqual(est["model"], "fal-ai/kling-video/v3/pro/image-to-video")
@@ -347,19 +362,19 @@ class TierTests(Base):
         self.assertIsNone(est["usd_estimate"])
 
     def test_broll_tiers_and_audio_off(self):
-        est, payload = self.dry(["broll", "--image", FRAME, "--prompt-file", MOTION, "--output", "b.mp4"])
+        est, payload = self.dry(["broll", "--tier", "standard", "--image", FRAME, "--prompt-file", MOTION, "--output", "b.mp4"])
         self.assertEqual(est["model"], "fal-ai/kling-video/v3/standard/image-to-video")
         self.assertIs(payload["payload"]["generate_audio"], False)
         self.assertAlmostEqual(est["usd_estimate"], 5 * 0.084)
         est, payload = self.dry(["broll", "--tier", "premium", "--prompt-file", MOTION, "--output", "b.mp4"])
         self.assertEqual(est["model"], "fal-ai/kling-video/v3/pro/text-to-video")
         self.assertEqual(payload["payload"]["aspect_ratio"], "9:16")
-        est, payload = self.dry(["broll", "--with-audio", "--image", FRAME, "--prompt-file", MOTION, "--output", "b.mp4"])
+        est, payload = self.dry(["broll", "--tier", "standard", "--with-audio", "--image", FRAME, "--prompt-file", MOTION, "--output", "b.mp4"])
         self.assertIs(payload["payload"]["generate_audio"], True)
 
     def test_image_tiers_and_deprecated(self):
         est, payload = self.dry(["image", "--prompt-file", MOTION, "--output", "f.png"])
-        self.assertEqual(est["model"], "google/nano-banana-2.1")
+        self.assertEqual(est["model"], "google/nano-banana-3")
         self.assertEqual(payload["payload"]["resolution"], "2K")
         est, _ = self.dry(["image", "--tier", "premium", "--prompt-file", MOTION, "--output", "f.png"])
         self.assertEqual(est["model"], "google/nano-banana-pro")
@@ -369,7 +384,7 @@ class TierTests(Base):
         self.assertIn("deprecated", proc.stderr)
 
     def test_duration_snapping(self):
-        est, payload = self.dry(["aroll", "--image", FRAME, "--prompt-file", MOTION, "--seconds", "40", "--output", "x.mp4"])
+        est, payload = self.dry(["aroll", "--tier", "standard", "--image", FRAME, "--prompt-file", MOTION, "--seconds", "40", "--output", "x.mp4"])
         self.assertEqual(payload["payload"]["duration"], "15")
         est, payload = self.dry(["aroll", "--tier", "premium", "--image", FRAME, "--prompt-file", MOTION,
                                  "--seconds", "40", "--output", "x.mp4"])
@@ -498,7 +513,7 @@ class SpendGateTests(Base):
         self.assertEqual(proc.returncode, 0, proc.stderr)
 
     def test_broll_default_sends_audio_false(self):
-        proc, sc = self.gen(["broll", "--image", FRAME, "--prompt-file", MOTION, "--output", "b.mp4", "--max-usd", "1"])
+        proc, sc = self.gen(["broll", "--tier", "standard", "--image", FRAME, "--prompt-file", MOTION, "--output", "b.mp4", "--max-usd", "1"])
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertIs(self.body(SERVER.submits(sc)[0])["generate_audio"], False)
         self.assertAlmostEqual(ledger(self.tmp)[0]["usd_estimate"], 0.42)
@@ -512,6 +527,27 @@ class SpendGateTests(Base):
 
 
 class FallbackTests(Base):
+    def test_auto_backup_only_after_rejection(self):
+        args = ["aroll", "--image", FRAME, "--prompt-file", MOTION, "--output", "x.mp4",
+                "--allow-fallback", "--max-usd", "1"]
+        proc, sc = self.gen(args, behavior="submit_422")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertTrue(SERVER.submits(sc)[1]["rest"].endswith(OMNI))
+        proc, sc = self.gen(args, behavior="submit_503")
+        self.assertEqual(proc.returncode, 1, proc.stderr)
+        self.assertEqual(len(SERVER.submits(sc)), 1)
+        self.assertEqual(ledger(self.tmp)[-1]["outcome"], "unknown")
+
+    @unittest.skipUnless(FFMPEG, "ffmpeg not installed")
+    def test_auto_broll_silent(self):
+        proc, sc = self.gen(["broll", "--image", FRAME, "--prompt-file", MOTION, "--output", "b.mp4",
+                             "--max-usd", "1"])
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertTrue(SERVER.submits(sc)[0]["rest"].endswith(OMNI))
+        check = subprocess.check_output(["ffprobe", "-v", "error", "-select_streams", "a",
+                                         "-show_streams", str(self.tmp / "b.mp4")])
+        self.assertFalse(check)
+
     def test_failed_status_makes_exactly_one_submit(self):
         proc, sc = self.gen(self.aroll_args("--max-usd", "2", "--fallback-model", "fal-ai/kling-video/v3/standard/image-to-video"),
                             behavior="failed")
@@ -645,7 +681,7 @@ class ScriptTests(Base):
         self.assertEqual(proc.returncode, 2)
 
     def test_generate_broll_wrapper_live(self):
-        proc, sc = self.sh("generate-broll.sh", ["--no-audio", "--image", FRAME, "--prompt-file", MOTION,
+        proc, sc = self.sh("generate-broll.sh", ["--tier", "standard", "--no-audio", "--image", FRAME, "--prompt-file", MOTION,
                                                  "--output", "b.mp4", "--max-usd", "0.5"])
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertIs(self.body(SERVER.submits(sc)[0])["generate_audio"], False)
@@ -657,8 +693,8 @@ class ScriptTests(Base):
                                               "--seconds", "5", "--max-usd", "1"])
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         body = self.body(SERVER.submits(sc)[0])
-        self.assertTrue(body["start_image_url"].startswith("data:image/png;base64,"))
-        self.assertEqual(body["duration"], "5")
+        self.assertTrue(body["image_url"].startswith("data:image/png;base64,"))
+        self.assertEqual(body["duration"], 5)
         self.assertTrue((self.tmp / "ext.mp4").exists())
         proc, sc = self.sh("extend-clip.sh", ["--input", src, "--prompt-file", MOTION, "--output", "ext2.mp4"])
         self.assertEqual(proc.returncode, 3, "extend-clip must respect the spend gate")
@@ -681,7 +717,7 @@ class ScriptTests(Base):
         proc, sc = self.sh("batch-campaign.sh", base + ["--image-dir", ws / "frames", "--dry-run"])
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertIn("Rows: 4", proc.stdout)
-        self.assertIn("Total estimate: $5.38", proc.stdout)
+        self.assertIn("Total estimate: $2.56", proc.stdout)
         self.assertEqual(SERVER.requests(sc), [])
         proc, _ = self.sh("batch-campaign.sh", base + ["--image-dir", ws / "frames", "--dry-run", "--limit", "1",
                                                        "--tier", "premium", "--seconds", "10"])
@@ -703,8 +739,8 @@ class ScriptTests(Base):
                 "--image-dir", ws / "frames"]
         proc, sc = self.sh("batch-campaign.sh", base + ["--max-usd", "10"])
         self.assertEqual(proc.returncode, 3, "needs --yes too")
-        proc, sc = self.sh("batch-campaign.sh", base + ["--max-usd", "2", "--yes"])
-        self.assertEqual(proc.returncode, 3, "total 2.69 is above the cap")
+        proc, sc = self.sh("batch-campaign.sh", base + ["--max-usd", "1", "--yes"])
+        self.assertEqual(proc.returncode, 3, "total 1.28 is above the cap")
         self.assertEqual(SERVER.requests(sc), [])
         proc, sc = self.sh("batch-campaign.sh", base + ["--max-usd", "3", "--yes"])
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
@@ -716,7 +752,7 @@ class ScriptTests(Base):
     def test_batch_stops_at_budget_breach(self):
         ws = self.batch_ws()
         base = ["--workspace", ws, "--creators", ws / "creators", "--formats", "talking-head",
-                "--image-dir", ws / "frames", "--max-usd", "3", "--yes", "--budget-usd", "2"]
+                "--image-dir", ws / "frames", "--max-usd", "3", "--yes", "--budget-usd", "1"]
         proc, sc = self.sh("batch-campaign.sh", base)
         self.assertNotEqual(proc.returncode, 0)
         self.assertEqual(len(SERVER.submits(sc)), 1)
@@ -734,7 +770,7 @@ class ScriptTests(Base):
         body = self.body(SERVER.submits(sc)[0])["input"]
         self.assertIn("late 20s, freckles", body["prompt"])
         self.assertEqual(len(body["image_input"]), 1)
-        self.assertIn("models/google/nano-banana-2.1/predictions", SERVER.submits(sc)[0]["path"])
+        self.assertIn("models/google/nano-banana-3/predictions", SERVER.submits(sc)[0]["path"])
 
     def test_create_creator_rejects_traversal(self):
         proc, _ = self.sh("create-creator.sh", [self.tmp / "ws", "../x"])
@@ -942,7 +978,7 @@ class DocContractTests(unittest.TestCase):
         self.assertIn("--max-usd", readme)
         self.assertRegex(readme, r"(?i)breaking")
         self.assertRegex(changelog, r"(?i)breaking")
-        self.assertEqual((ROOT / "VERSION").read_text().strip(), "2.0.0")
+        self.assertEqual((ROOT / "VERSION").read_text().strip(), "2.1.0")
         self.assertFalse((ROOT / "b-roll" / "references" / "orchestrator.md").exists())
         self.assertFalse((ROOT / "animate" / "references" / "sora-api.md").exists())
 

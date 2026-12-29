@@ -1,4 +1,24 @@
-# Motion Prompting (Kling)
+# Motion prompting by shot
+
+## Muse Video 2 · spoken take
+
+Write the exact line and give the speaker a reason to pause. Leave room for a breath before the last word. Keep the camera in one hand and the room audible.
+
+> Front phone camera, elbow on the counter. She looks at the chipped mug and says, “I was gonna throw this out.” A beat. She turns the handle toward us. “Then I saw what my kid wrote.” Fridge hum stays under the whole take.
+
+## Gemini Omni 1.2 · product action
+
+Name what stays fixed, what moves and where the shot ends. Start with a real product reference. For a silent insert, keep mouths out of frame.
+
+> Same kitchen, same window light. The mug stays on the counter. One thumb rotates it a quarter turn until the writing faces the phone. Focus catches up a moment late. Hold there.
+
+## Kling 4.5 Preview · motion or longer takes
+
+Use the start frame as the physical anchor. Describe a continuous camera path and a clear stopping point. Keep the action possible for the hand holding the phone.
+
+> Start on the mug in @image_1. The phone follows as her free hand carries it across the kitchen. A little bounce with each step. She sets it by the sink and the phone settles at counter height.
+
+## Kling prompt structure
 
 How to write Kling prompts that produce UGC-realistic video. Structured field format, not prose paragraphs.
 

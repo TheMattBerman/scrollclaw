@@ -206,6 +206,8 @@ class FakeProviders:
                 fal = f"{root}/fal"
                 if method == "POST" and not rest.startswith("requests/"):
                     n = outer.rec.bump(f"{scenario}:fal-submit")
+                    if behavior == "submit_503":
+                        return self._json(503, {})
                     if behavior == "submit_422" and n == 1:
                         return self._json(422, {"detail": [{"msg": "invalid input"}]})
                     rid = f"req-{n}"
@@ -245,7 +247,7 @@ class FakeProviders:
                     return self._json(404, {"detail": "endpoint not found"})
                 if endpoint.startswith("kling/v4"):
                     props = V4_SCHEMA_PROPS
-                elif endpoint.startswith("google/gemini-omni-flash/"):
+                elif endpoint.startswith(("google/gemini-omni-flash/", "meta/muse-video-2/")):
                     props = OMNI12_PROPS
                 elif endpoint.startswith("bytedance/"):
                     props = SEEDANCE_PROPS

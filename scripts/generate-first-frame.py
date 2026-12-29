@@ -2,7 +2,7 @@
 """Generate a first frame (Nano Banana on Replicate) for image-to-video A-roll.
 
 Thin wrapper around scrollclaw_gen.py image. Models come from models.json:
-  --tier standard (default)  google/nano-banana-2.1
+  --tier auto (default)      Nano Banana 3
   --tier premium             google/nano-banana-pro
 
 Reads the creator profile's "## Prompt Invariants" section into the prompt.
@@ -46,13 +46,13 @@ def main(argv=None) -> int:
     ap.add_argument("--creator", help="Creator profile .md (adds its Prompt Invariants)")
     ap.add_argument("--reference", action="append", default=[],
                     help="Reference image (repeatable). Use frames/frame1.png to chain identity")
-    ap.add_argument("--tier", choices=["standard", "premium"], default="standard")
+    ap.add_argument("--tier", choices=["auto", "standard", "premium"], default="auto")
     ap.add_argument("--model", help="Override model id (must be in models.json)")
     ap.add_argument("--fallback-model", help="Only used with --allow-fallback, and only after a rejected submit")
     ap.add_argument("--allow-fallback", action="store_true")
     ap.add_argument("--no-fallback", action="store_true", help="Accepted for compatibility (no fallback is the default)")
     ap.add_argument("--aspect-ratio", default="9:16")
-    ap.add_argument("--resolution", default=None, help="1K, 2K (default) or 4K")
+    ap.add_argument("--resolution", default=None, help="1K, 2K (default), 4K or 8K (Nano Banana 3)")
     ap.add_argument("--output-format", default="png")
     ap.add_argument("--max-usd", type=float, default=None)
     ap.add_argument("--budget-usd", type=float, default=None)
@@ -83,10 +83,12 @@ def main(argv=None) -> int:
         if value is not None:
             out += [flag, str(value)]
     if args.fallback_model:
-        if args.allow_fallback:
+        if args.allow_fallback and not args.no_fallback:
             out += ["--fallback-model", args.fallback_model]
         else:
             print("note: --fallback-model ignored without --allow-fallback", file=sys.stderr)
+    if args.allow_fallback and not args.no_fallback:
+        out.append("--allow-fallback")
     if args.dry_run:
         out.append("--dry-run")
     return core.main(out)

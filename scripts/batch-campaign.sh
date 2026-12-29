@@ -20,7 +20,9 @@
 #   --image-dir DIR     First frames: <DIR>/<creator>-frame1.png (required unless --allow-t2v)
 #   --allow-t2v         Allow text-to-video for creators without a frame (new random person every clip)
 #   --seconds N         Duration per clip (default: 8)
-#   --tier NAME         standard (default) or premium
+#   --tier NAME         auto (default), standard or premium
+#   --model NAME        Pin a model alias for every clip
+#   --shot TYPE         speech, demo or cutaway
 #   --pro               Deprecated alias for --tier premium
 #   --provider NAME     fal (default) or replicate
 #   --limit N           Only run the first N combinations
@@ -40,7 +42,9 @@ FORMATS=""
 IMAGE_DIR=""
 ALLOW_T2V="false"
 SECONDS_DUR="8"
-TIER="standard"
+TIER="auto"
+OVERRIDE=""
+SHOT=""
 PROVIDER="fal"
 LIMIT=""
 MAX_USD=""
@@ -60,6 +64,8 @@ while [ $# -gt 0 ]; do
         --image-dir) need "$1" "${2:-}"; IMAGE_DIR="$2"; shift 2 ;;
         --allow-t2v) ALLOW_T2V="true"; shift ;;
         --seconds) need "$1" "${2:-}"; SECONDS_DUR="$2"; shift 2 ;;
+        --model) need "$1" "${2:-}"; OVERRIDE="$2"; shift 2 ;;
+        --shot) need "$1" "${2:-}"; SHOT="$2"; shift 2 ;;
         --tier) need "$1" "${2:-}"; TIER="$2"; shift 2 ;;
         --pro) echo "warning: --pro is deprecated; use --tier premium" >&2; TIER="premium"; shift ;;
         --provider) need "$1" "${2:-}"; PROVIDER="$2"; shift 2 ;;
@@ -79,7 +85,7 @@ done
 [ -z "$WORKSPACE" ] && { echo "Error: --workspace required" >&2; usage 2; }
 [ -z "$CREATORS_DIR" ] && { echo "Error: --creators required" >&2; usage 2; }
 [ -z "$FORMATS" ] && { echo "Error: --formats required" >&2; usage 2; }
-case "$TIER" in standard|premium) ;; *) echo "Error: --tier must be standard or premium" >&2; exit 2 ;; esac
+case "$TIER" in auto|standard|premium) ;; *) echo "Error: --tier must be auto, standard or premium" >&2; exit 2 ;; esac
 case "$PROVIDER" in fal|kling|replicate) ;; *) echo "Error: --provider must be fal or replicate" >&2; exit 2 ;; esac
 if [ -n "$LIMIT" ] && ! [[ "$LIMIT" =~ ^[0-9]+$ ]]; then echo "Error: --limit must be a whole number" >&2; exit 2; fi
 if [ -z "$IMAGE_DIR" ] && [ "$ALLOW_T2V" != "true" ]; then
@@ -113,6 +119,8 @@ IFS="$OLD_IFS"
 [ "${#FORMAT_LIST[@]}" -gt 0 ] || { echo "Error: --formats is empty" >&2; exit 2; }
 
 MODEL_ARGS=(--tier "$TIER")
+[ -n "$OVERRIDE" ] && MODEL_ARGS+=(--model "$OVERRIDE")
+[ -n "$SHOT" ] && MODEL_ARGS+=(--shot "$SHOT")
 [ "$PROVIDER" = "replicate" ] && MODEL_ARGS=(--model kwaivgi/kling-v3-omni-video)
 
 # Plan rows: slug|image|prompt|model|usd

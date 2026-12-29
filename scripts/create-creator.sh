@@ -70,7 +70,7 @@ cat > "$OUTPUT" << 'TEMPLATE'
 
 ## Generation notes
 - Locked first frame: frames/NAME_SLUG-frame1.png
-- A-roll tier: standard
+- A-roll tier: auto
 - created_at:
 - last_used:
 
