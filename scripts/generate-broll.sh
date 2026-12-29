@@ -2,10 +2,10 @@
 # generate-broll.sh — B-roll clip (environment / product / hands). Visual-only by default.
 #
 # Thin wrapper around scripts/scrollclaw_gen.py broll. Models come from models.json:
-#   --tier standard (default)  fal-ai/kling-video/v3/standard/image-to-video (t2v without --image)
+#   --tier auto (default)      Select by shot and duration. --allow-fallback permits one backup.
+#   --tier standard (legacy)  fal-ai/kling-video/v3/standard/image-to-video (t2v without --image)
 #   --tier premium             fal-ai/kling-video/v3/pro/image-to-video
-# Audio is OFF by default (generate_audio:false) because B-roll plays under the voice track.
-# --with-audio opts in and costs about 50% more per second.
+# Native audio is removed with FFmpeg unless --with-audio is set.
 #
 # SPEND GATE: without --max-usd this prints a cost estimate and exits 3. Nothing is sent.
 #

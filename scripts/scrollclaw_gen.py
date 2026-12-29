@@ -18,7 +18,7 @@ is <= N. --dry-run prints the request payload (images redacted) and exits 0.
 
 Exit codes: 0 ok, 1 generation/download failed, 2 usage or config error
 (including sunset models and missing keys), 3 spend gate or budget,
-4 model not available (availability probe: Kling 4.0 premium, Omni 1.2 override), 130 interrupted.
+4 model not available, 130 interrupted.
 
 There is no silent fallback. --fallback-model ID is honored only when the
 first submit was rejected (no request id, so nothing was billed).
@@ -32,6 +32,7 @@ import mimetypes
 import os
 import re
 import shutil
+import tempfile
 import signal
 import socket
 import subprocess
@@ -47,7 +48,7 @@ from pathlib import Path
 SKILL_DIR = Path(__file__).resolve().parent.parent
 REGISTRY_PATH = SKILL_DIR / "models.json"
 SCHEMA_PATH = SKILL_DIR / "models.schema.json"
-VERSION = "2.0.0"
+VERSION = "2.1.0"
 
 EXIT_OK = 0
 EXIT_FAILED = 1
@@ -326,6 +327,34 @@ def resolve_model(reg: dict, step: str, mode: str | None, tier: str, model: str 
 # ---------------------------------------------------------------------------
 
 ASPECT_ALIASES = {"portrait": "9:16", "landscape": "16:9", "square": "1:1"}
+
+
+def route_model(reg, step, mode, args):
+    """Use the same ordered, capability-filtered route for estimates and jobs."""
+    if args.model or args.tier != "auto" or mode == "t2v" or step not in (*VIDEO_STEPS, "image"):
+        tier = "standard" if args.tier == "auto" else args.tier
+        return resolve_model(reg, step, mode, tier, args.model, args.allow_unlisted_model)
+
+    route = (getattr(args, "shot", None) if mode else None) or {"aroll": "speech", "broll": "cutaway", "image": "image"}[step]
+    candidates = []
+    for alias in reg["routes"][route]:
+        entry = resolve_model(reg, step, mode, "standard", alias)
+        fields = entry["fields"]
+        duration = fields.get("duration")
+        if duration and not duration["min"] <= args.seconds <= duration["max"]:
+            continue
+        aspect = ASPECT_ALIASES.get(args.aspect_ratio, args.aspect_ratio)
+        if aspect and fields.get("aspect") and aspect not in fields["aspect"]["values"]:
+            continue
+        if args.resolution and args.resolution not in (fields.get("resolution") or {}).get("values", []):
+            continue
+        candidates.append(entry)
+    if not candidates:
+        raise UsageError("No compatible model for this duration, resolution and aspect ratio.")
+    if getattr(args, "allow_fallback", False) and not args.fallback_model and len(candidates) > 1:
+        args.fallback_model = candidates[1]["id"]
+        eprint(f"Backup on rejection: {args.fallback_model}")
+    return dict(candidates[0], tier="auto")
 
 
 def snap_duration(spec: dict, seconds: float) -> tuple[object, int]:
@@ -671,16 +700,18 @@ def submit(entry: dict, payload: dict) -> Job:
             resp = TRANSPORT.request("POST", endpoint_for(entry), fal_headers(),
                                      json.dumps(payload).encode("utf-8"), timeout=120)
         except TransportError as exc:
-            raise SubmitError(str(exc))
+            raise GenError(str(exc))
+        if resp.status >= 500 or resp.status == 408:
+            raise GenError(f"HTTP {resp.status}")
         if resp.status >= 400:
             raise SubmitError(f"fal rejected the submit: HTTP {resp.status} {resp.snippet()}")
         try:
             data = resp.json()
         except ValueError:
-            raise SubmitError(f"fal returned a non-JSON submit response: {resp.snippet()}")
+            raise GenError(f"fal returned a non-JSON submit response: {resp.snippet()}")
         rid = data.get("request_id")
         if not rid:
-            raise SubmitError(f"fal returned no request_id: {resp.snippet()}")
+            raise GenError(f"fal returned no request_id: {resp.snippet()}")
         app = "/".join(entry["id"].split("/")[:2])
         base = f"{fal_queue_base()}/{app}/requests/{rid}"
         meta = {"status_url": data.get("status_url") or f"{base}/status",
@@ -692,16 +723,18 @@ def submit(entry: dict, payload: dict) -> Job:
             resp = TRANSPORT.request("POST", endpoint_for(entry), replicate_headers(),
                                      json.dumps({"input": payload}).encode("utf-8"), timeout=120)
         except TransportError as exc:
-            raise SubmitError(str(exc))
+            raise GenError(str(exc))
+        if resp.status >= 500 or resp.status == 408:
+            raise GenError(f"HTTP {resp.status}")
         if resp.status >= 400:
             raise SubmitError(f"Replicate rejected the submit: HTTP {resp.status} {resp.snippet()}")
         try:
             data = resp.json()
         except ValueError:
-            raise SubmitError(f"Replicate returned a non-JSON submit response: {resp.snippet()}")
+            raise GenError(f"Replicate returned a non-JSON submit response: {resp.snippet()}")
         pid = data.get("id")
         if not pid:
-            raise SubmitError(f"Replicate returned no prediction id: {resp.snippet()}")
+            raise GenError(f"Replicate returned no prediction id: {resp.snippet()}")
         urls = data.get("urls") or {}
         meta = {"get": urls.get("get") or f"{replicate_base()}/predictions/{pid}",
                 "cancel": urls.get("cancel") or f"{replicate_base()}/predictions/{pid}/cancel",
@@ -927,6 +960,9 @@ def execute(step: str, reg: dict, entry: dict, plan: dict, args, build_plan, kin
     if entry.get("availability_probe"):
         probe_fal(entry)
 
+    mute = (step == "broll" and not args.with_audio) or getattr(args, "no_audio", False)
+    if mute and (plan["audio"] or args.fallback_model) and not shutil.which("ffmpeg"):
+        raise UsageError("ffmpeg is required to remove native audio.")
     output = Path(args.output)
     attempts = [entry]
     fallback_id = getattr(args, "fallback_model", None)
@@ -960,6 +996,10 @@ def execute(step: str, reg: dict, entry: dict, plan: dict, args, build_plan, kin
             alts = ", ".join(alternatives(reg, current, step)) or "none"
             eprint(f"Next: fix the request and re-run, or pick another model with --model (options: {alts}).")
             return EXIT_FAILED
+        except GenError as exc:
+            row.update(outcome="unknown", note=str(exc))
+            ledger_append(ledger, row)
+            raise GenError(f"Submit outcome unknown. Check provider before retrying. No fallback: {exc}")
     assert job is not None and final_plan is not None
     current = attempts[-1]
     row = base_row(step, current, final_plan, args, charge)
@@ -1000,7 +1040,20 @@ def execute(step: str, reg: dict, entry: dict, plan: dict, args, build_plan, kin
         eprint(f"error: the provider finished but returned no output URL: {json.dumps(result)[:300]}")
         return EXIT_FAILED
     try:
-        size = download(url, output, kind)
+        if mute and final_plan["audio"]:
+            output.parent.mkdir(parents=True, exist_ok=True)
+            with tempfile.TemporaryDirectory(dir=output.parent) as tmp:
+                raw = Path(tmp) / "raw.mp4"
+                silent = Path(tmp) / "silent.mp4"
+                download(url, raw, kind)
+                proc = subprocess.run(["ffmpeg", "-v", "error", "-i", str(raw), "-map", "0:v:0",
+                                       "-c:v", "copy", "-an", str(silent)])
+                if proc.returncode:
+                    raise DownloadError("Could not remove native audio")
+                silent.replace(output)
+                size = output.stat().st_size
+        else:
+            size = download(url, output, kind)
     except DownloadError as exc:
         row.update(outcome="failed", note=f"{exc}; provider url {redact_url(url)}")
         ledger_append(ledger, row)
@@ -1023,8 +1076,7 @@ def cmd_video(args, step: str) -> int:
     reg = load_registry()
     mode = "i2v" if args.image else "t2v"
     args._mode = mode
-    tier = args.tier
-    entry = resolve_model(reg, step, mode, tier, args.model, args.allow_unlisted_model)
+    entry = route_model(reg, step, mode, args)
     if step == "aroll" and mode == "t2v":
         eprint("note: text-to-video makes a new random person every clip. Doctrine: never use it for a locked creator.")
     prompt = read_prompt(args)
@@ -1048,7 +1100,7 @@ def cmd_video(args, step: str) -> int:
 
 def cmd_image(args) -> int:
     reg = load_registry()
-    entry = resolve_model(reg, "image", None, args.tier, args.model, args.allow_unlisted_model)
+    entry = route_model(reg, "image", None, args)
     prompt = read_prompt(args)
     refs = list(args.reference or [])
 
@@ -1147,7 +1199,7 @@ def cmd_estimate(args) -> int:
     mode = None
     if step in VIDEO_STEPS:
         mode = "t2v" if args.t2v else "i2v"
-    entry = resolve_model(reg, step, mode, args.tier, args.model, args.allow_unlisted_model)
+    entry = route_model(reg, step, mode, args)
     if step in VIDEO_STEPS:
         audio = True if step == "aroll" else bool(args.with_audio)
         plan = plan_video(entry, step, "", None, float(args.seconds), args.aspect_ratio, audio, args.resolution)
@@ -1197,8 +1249,9 @@ def markdown_costs(reg: dict) -> str:
     lines = [f"Prices from `models.json` (checked {reg.get('checked_on')}). List prices drift; "
              "`scripts/check-models.sh --online` re-checks endpoints.", "",
              "| Step | Mode | Tier | Model | Price | Example |", "|---|---|---|---|---|---|"]
+    routed = {lookup(reg, alias)["id"] for route in reg["routes"].values() for alias in route}
     for entry in reg["models"]:
-        if entry["status"] != "active" or entry["tier"] not in ("standard", "premium"):
+        if entry["status"] != "active" or (entry["tier"] == "override" and entry["id"] not in routed):
             continue
         step = entry["step"]
         example = ""
@@ -1209,8 +1262,9 @@ def markdown_costs(reg: dict) -> str:
             usd, _ = estimate_usd(entry, 5, False, None)
             example = f"5s clip, no audio: {fmt_usd(usd)}"
         elif step == "image":
-            example = "set --max-usd as the cap"
-        lines.append(f"| {STEP_NAMES.get(step, step)} | {entry.get('mode') or '-'} | {entry['tier']} | "
+            example = "check provider pricing"
+        tier = "auto" if entry["tier"] == "override" else entry["tier"]
+        lines.append(f"| {STEP_NAMES.get(step, step)} | {entry.get('mode') or '-'} | {tier} | "
                      f"`{entry['id']}` | {rate_text(entry)} | {example} |")
     a = default_entry(reg, "aroll", "i2v", "standard")
     b = default_entry(reg, "broll", "i2v", "standard")
@@ -1308,6 +1362,17 @@ def registry_errors(reg: dict) -> list:
                     and e["tier"] == "standard" and e["status"] == "active"]
         if len(defaults) != 1:
             errors.append(f"{step} {mode or ''}: expected exactly one active standard default, found {len(defaults)}")
+    for name in ("speech", "demo", "cutaway", "image"):
+        route = reg["routes"].get(name)
+        if not isinstance(route, list) or not route:
+            errors.append(f"Missing or empty route: {name}")
+            continue
+        for alias in route:
+            entry = lookup(reg, alias) if isinstance(alias, str) else None
+            if not entry or entry["status"] != "active" or (
+                entry["step"] != "image" if name == "image" else entry.get("mode") != "i2v"
+            ):
+                errors.append(f"Invalid model in {name} route: {alias}")
     return errors
 
 
@@ -1468,8 +1533,12 @@ def cmd_check_models(args) -> int:
 # ---------------------------------------------------------------------------
 
 def add_paid_args(p: argparse.ArgumentParser, step: str) -> None:
-    p.add_argument("--tier", choices=["standard", "premium"], default="standard",
-                   help="Model tier from models.json (default: standard)")
+    p.add_argument("--tier", choices=["auto", "standard", "premium"],
+                   default="auto" if step in (*VIDEO_STEPS, "image") else "standard")
+    if step in (*VIDEO_STEPS, "image"):
+        p.add_argument("--allow-fallback", action="store_true", help="Allow one compatible auto backup")
+    if step in VIDEO_STEPS:
+        p.add_argument("--shot", choices=["speech", "demo", "cutaway"])
     p.add_argument("--model", help="Override the model id or alias (must be listed in models.json), "
                                    "e.g. omni-1.2 for Gemini Omni 1.2 Flash A-roll")
     p.add_argument("--allow-unlisted-model", action="store_true", help="Allow a --model that is not in models.json")
@@ -1532,7 +1601,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("estimate", help="Price a job from models.json ($0)")
     p.add_argument("--step", choices=["aroll", "broll", "image", "sts", "tts"])
-    p.add_argument("--tier", choices=["standard", "premium"], default="standard")
+    p.add_argument("--tier", choices=["auto", "standard", "premium"], default="auto")
+    p.add_argument("--shot", choices=["speech", "demo", "cutaway"])
     p.add_argument("--model")
     p.add_argument("--allow-unlisted-model", action="store_true")
     p.add_argument("--seconds", type=float, default=8)

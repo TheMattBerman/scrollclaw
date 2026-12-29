@@ -30,10 +30,10 @@ Reference image → Nano Banana 2 → first-frame PNG
 
 ## Step 2: Submit i2v Clips
 
-Source: first-frame PNGs → Kling image-to-video
+Source: first-frame PNGs → image-to-video
 
 ```
-First-frame PNG → Kling i2v → A-roll clip
+First-frame PNG → image-to-video → A-roll clip
 ```
 
 **NEVER text-to-video for established creators.** t2v generates a different person every time. Always i2v from the reference. The only exception is the very first exploration of a new creator concept before a reference is locked.
@@ -138,7 +138,7 @@ ffmpeg -i final.mp4 \
 |------|------|----------|
 | Pre-flight | `scripts/pre-flight.sh` | All checks pass before generating |
 | First frames | Nano Banana 2 | ALWAYS from reference image |
-| A-roll | Kling i2v (premium: Kling 4.0) | NEVER t2v for established creators |
+| A-roll | image-to-video (premium: Kling 4.0) | NEVER t2v for established creators |
 | QA clips | `scripts/qa-check.sh` + Flash | Check EVERY clip for drift |
 | Stitch | `scripts/stitch-video.sh` | Normalize resolution first |
 | Post-produce | `scripts/post-production.sh` | BEFORE captions |

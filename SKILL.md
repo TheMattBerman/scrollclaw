@@ -1,6 +1,6 @@
 ---
 name: scrollclaw
-description: "Router and orchestrator for AI UGC video production: persona research, locked AI creators, first frames, Kling A-roll with native lip-synced audio, B-roll, assembly, captions and a virality gate. Use when the user says 'make a UGC video', 'ugc campaign', 'ai ugc', 'talking head video', 'product review video', 'scrollclaw', or asks for any single stage (first frame, animate, b-roll, assemble, score). Every paid step shows a cost estimate and waits for the user's yes."
+description: "Router and orchestrator for AI UGC video production: persona research, locked AI creators, first frames, Muse A-roll with native lip-synced audio, B-roll, assembly, captions and a virality gate. Use when the user says 'make a UGC video', 'ugc campaign', 'ai ugc', 'talking head video', 'product review video', 'scrollclaw', or asks for any single stage (first frame, animate, b-roll, assemble, score). Every paid step shows a cost estimate and waits for the user's yes."
 ---
 
 # ScrollClaw
@@ -24,26 +24,26 @@ brand-setup         One-time brand research + file generation (step 0)
       ↓
 persona             Persona research, creator profiles, approved script
   (stealads-research, optional: winning rival video hooks as inspiration)
-first-frame         Canonical face image (Nano Banana 2.1; premium: Nano Banana Pro)
-animate             A-roll talking head clips (Kling 3 Pro; premium: Kling 4.0; opt-in: --model omni-1.2)
-b-roll              Environment + product shots (Kling 3 Standard, audio off)
+first-frame         Canonical face image (Nano Banana 3; premium: Nano Banana Pro)
+animate             A-roll talking head clips (Muse Video 2 for speech, Omni 1.2 for demos, Kling 4.5 backup)
+b-roll              Environment + product shots (Omni 1.2, audio stripped)
 assemble            Stitch + unified voice + post-production + captions
 score               Virality gate (70+ to publish)
       ↓
 Scroll-stopping UGC video
 ```
 
-Models, tiers and prices live in `$SKILL_DIR/models.json`. Never hardcode a model id; pass `--tier standard|premium` or `--model <id from models.json>`.
+Models, tiers and prices live in `$SKILL_DIR/models.json`. Never hardcode a model id; pass `--tier auto|standard|premium` or `--model <id from models.json>`.
 
 ## Spending money (non-negotiable)
 
 Every paid script (`generate-clip.sh`, `generate-broll.sh`, `generate-first-frame.py`, `extend-clip.sh`, `batch-campaign.sh`, `scrollclaw_gen.py sts|tts`) refuses to spend without `--max-usd`:
 
 1. Run the command **without** `--max-usd`. It prints a JSON estimate (`usd_estimate`) and exits 3. Nothing is sent.
-2. Show the user the estimate in plain words ("8s A-roll on Kling 3 Pro: about $1.34") and ask for a yes.
+2. Show the user the estimate in plain words ("8s A-roll on Muse Video 2: about $0.64") and ask for a yes.
 3. Only after an explicit yes, re-run the same command with `--max-usd <estimate or a bit above>`.
 
-Never pick a `--max-usd` on your own initiative, never raise the campaign budget (`--budget-usd`, `SCROLLCLAW_BUDGET_USD`) without the user asking, and never retry a failed or timed-out job on another model without asking. Exit codes: 3 = gate or budget, 4 = premium model not available (offer `--tier standard`), 2 = config (missing key, sunset model).
+Never pick a `--max-usd` on your own initiative, never raise the campaign budget (`--budget-usd`, `SCROLLCLAW_BUDGET_USD`) without the user asking, and never retry a failed or timed-out job on another model without asking. Exit codes: 3 = gate or budget, 4 = selected model unavailable (offer `--tier standard`), 2 = config (missing key, sunset model).
 
 ## Routing
 
@@ -112,7 +112,7 @@ bash "$SKILL_DIR/scripts/check-deps.sh"
 
 | Key | Required | Used by |
 |-----|----------|---------|
-| `FAL_KEY` | Yes | Kling A-roll and B-roll (fal.ai) |
+| `FAL_KEY` | Yes | Muse A-roll and B-roll (fal.ai) |
 | `REPLICATE_API_TOKEN` | For first frames | Nano Banana (Replicate) |
 | `ELEVENLABS_API_KEY` | Optional | Multi-clip voice consistency (STS), faceless voiceover |
 | StealAds connector | Optional | Rival hook research (a connector in your agent, not a key) |

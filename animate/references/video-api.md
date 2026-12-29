@@ -8,15 +8,17 @@ Agents never call these APIs with raw curl. Use `"$SKILL_DIR/scripts/generate-cl
 
 | Tier | Model | Provider | Duration | Audio | Notes |
 |---|---|---|---|---|---|
-| standard (default) | `fal-ai/kling-video/v3/pro/image-to-video` | fal | 3-15s | native, `generate_audio` | Aspect follows the start image |
+| auto speech | `muse` | fal | 4–30s | native | `image_url`, integer duration, 720p |
+| backup | `kling-4.5` | fal | 3–45s | native | `start_image_url`, integer duration, 1080p or 480p draft |
+| standard | `fal-ai/kling-video/v3/pro/image-to-video` | fal | 3-15s | native, `generate_audio` | Aspect follows the start image |
 | premium | `kling/v4/image-to-video` | fal | 3-30s single take | always on (stereo dialogue) | `resolution` 720p / 1080p / 4k (default 1080p); availability probed before submit |
-| override (opt-in, `--model omni-1.2`) | `google/gemini-omni-flash/v1.2/image-to-video` | fal | 3-15s | always on, no flag | Google Gemini Omni 1.2 Flash. `resolution` 360p / 720p / 1080p / 4k (default 720p), `aspect_ratio` 9:16 / 16:9; availability probed before submit |
+| auto demo (`--model omni-1.2`) | `google/gemini-omni-flash/v1.2/image-to-video` | fal | 3-15s | always on, no flag | Google Gemini Omni 1.2 Flash. `resolution` 360p / 720p / 1080p / 4k (default 720p), `aspect_ratio` 9:16 / 16:9; availability probed before submit |
 | override | `bytedance/seedance-2.0/image-to-video` | fal | 4-15s | `generate_audio` | Strong lip-sync; `--model` only |
 | override | `kwaivgi/kling-v3-omni-video` | Replicate | 3-15s | `generate_audio` | Only with `--provider replicate`; price unpublished, `--max-usd` is the cap |
 
 Kling 4.0 premium: the fal model page, API page, llms.txt and queue OpenAPI schema list `kling/v4/image-to-video` as callable (checked 2026-12-07). A fal article from 2026-11-03 still said "API access coming soon", so the script does a free schema GET first and stops with exit 4 and a clear message if the endpoint is not live. It never silently swaps models.
 
-Omni 1.2 (opt-in): "Omni 1.2" is Google's Gemini Omni 1.2 Flash (GA 2026-11-05, Gemini API id `gemini-omni-1.2-flash`; https://aistudio.google.com/docs/changelog), not a Kling Omni model. ScrollClaw calls it through fal so it shares the `FAL_KEY`, spend gate and ledger. Checked 2026-12-07 from free pages: https://fal.ai/models/google/gemini-omni-flash/v1.2/image-to-video/llms.txt and the queue OpenAPI schema. Price per output second: $0.0273 (360p), $0.0819 (720p), $0.1229 (1080p, upscaled), $0.2457 (4k, upscaled), audio included; input tokens are $1.50 per 1M and are not in the estimate (well under a cent per clip). fal defaults `aspect_ratio` to 16:9, so ScrollClaw always sends 9:16 unless you pass `--aspect-ratio 16:9`. Like Kling 4.0, each run does a free schema GET first and exits 4 if the endpoint is not listed. Not wired in: `end_image_url` (caps duration at 10s), and the separate text-to-video and reference-to-video endpoints.
+Omni 1.2 uses Google Gemini on fal. Kling Omni on Replicate is a separate model.
 
 ## Field cheat-sheet
 
